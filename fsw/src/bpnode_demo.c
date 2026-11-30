@@ -11,6 +11,9 @@
 #include "bplib_bsl_security.h"
 #include "bplib_ct_db.h"
 #include "bplib_crc.h"
+#include "bplib_bi.h"
+#include "bplib_time.h"
+#include "bplib_eid.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -597,6 +600,33 @@ static int deliver(const uint8_t *data, size_t length)
     return persist_segment(seg, count, segments, previous, sizeof(previous), false);
 }
 
+/** Deliver an explicitly enabled, checksummed two-block bundle for the lab sink.
+ * The caller has decoded the complete bundle and still owns its backing storage. */
+static BPLib_Status_t deliver_plain_sink(BPLib_Bundle_t *bundle, size_t size)
+{
+    BPLib_EID_t destination = eid(50, 1);
+    if (bundle->blocks.PrimaryBlock.BundleProcFlags != 0 ||
+        bundle->blocks.PrimaryBlock.CrcType == BPLib_CRC_Type_None ||
+        !BPLib_EID_IsMatch(&bundle->blocks.PrimaryBlock.DestEID, &destination) ||
+        bundle->blocks.PayloadHeader.BlockOffsetStart != bundle->blocks.PrimaryBlock.BlockOffsetEnd + 1 ||
+        bundle->blocks.PayloadHeader.BlockOffsetEnd + 2 != size)
+        return BPLIB_CLA_IO_ERROR;
+    bundle->blocks.PrimaryBlock.MonoTime.Time = BPLib_TIME_GetMonotonicTime();
+    bundle->blocks.PrimaryBlock.MonoTime.BootEra = BPLib_TIME_GetBootEra();
+    BPLib_Status_t status = BPLib_BI_ValidateBundle(bundle);
+    uint8_t payload[8192];
+    if (status == BPLIB_SUCCESS)
+        status = BPLib_MEM_CopyOutFromOffset(bundle, bundle->blocks.PayloadHeader.DataOffsetStart,
+                                            bundle->blocks.PayloadHeader.DataSize, payload, sizeof(payload));
+    if (status == BPLIB_SUCCESS)
+    {
+        pthread_mutex_lock(&file_lock);
+        if (deliver(payload, bundle->blocks.PayloadHeader.DataSize)) status = BPLIB_CLA_IO_ERROR;
+        pthread_mutex_unlock(&file_lock);
+    }
+    return status;
+}
+
 /** Protect outgoing node-1 data or authenticate and persist incoming node-5 data.
  * Administrative bundles and relay traffic pass through; return failure without publishing the
  * transformed buffer. */
@@ -610,6 +640,15 @@ BPLib_Status_t BPNode_DemoWire(bool outgoing, void *data, size_t capacity, size_
     if (!bundle) return BPLIB_NO_STOR_ERR;
     status = BPLib_CBOR_DecodeBundle(instance, data, *size, bundle);
     bool admin = status == BPLIB_SUCCESS && (bundle->blocks.PrimaryBlock.BundleProcFlags & 2);
+    const char *plain_sink = getenv("BPNODE_DEMO_PLAIN_SINK");
+    if (!outgoing && node == 5 && status == BPLIB_SUCCESS && !admin &&
+        plain_sink && !strcmp(plain_sink, "1") &&
+        bundle->blocks.PayloadHeader.BlockOffsetStart == bundle->blocks.PrimaryBlock.BlockOffsetEnd + 1)
+    {
+        status = deliver_plain_sink(bundle, *size);
+        BPLib_MEM_BundleFree(&instance->pool, bundle);
+        return status;
+    }
     BPLib_MEM_BundleFree(&instance->pool, bundle);
     if ((outgoing && status != BPLIB_SUCCESS) || admin) return status;
     if (outgoing && getenv("BPNODE_DEMO_OMIT_BCB"))
