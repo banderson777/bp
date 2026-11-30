@@ -22,6 +22,8 @@
 #include <time.h>
 
 static unsigned node;
+static uint64_t plain_destination_node = 50;
+static uint64_t protected_destination_node = 50;
 static char node_eid[32];
 static uint8_t session[16];
 static uint32_t next_record;
@@ -38,8 +40,8 @@ static bool tampered_ciphertext;
 
 static uint32_t get32(const uint8_t *p);
 
-/** Construct a zero-authority IPN EID for the requested demo node and service. */
-static BPLib_EID_t eid(unsigned number, unsigned service)
+/** Construct a packed IPN EID for the requested demo node and service. */
+static BPLib_EID_t eid(uint64_t number, unsigned service)
 {
     BPLib_EID_t value = {0};
     value.Scheme = BPLIB_EID_SCHEME_IPN;
@@ -48,7 +50,7 @@ static BPLib_EID_t eid(unsigned number, unsigned service)
     return value;
 }
 /** Build an inclusive IPN node and service range for contact routing. */
-static BPLib_EID_Pattern_t pattern(unsigned low, unsigned high, unsigned min_service, unsigned max_service)
+static BPLib_EID_Pattern_t pattern(uint64_t low, uint64_t high, unsigned min_service, unsigned max_service)
 {
     BPLib_EID_Pattern_t value = {0};
     value.Scheme = BPLIB_EID_SCHEME_IPN;
@@ -148,6 +150,19 @@ static int recover_custody(void)
     return 0;
 }
 
+/** Parse an optional decimal allocator and pack it with the lab destination node. */
+static int read_destination_node(const char *name, uint64_t *destination)
+{
+    const char *value = getenv(name);
+    if (!value) { *destination = 50; return 0; }
+    if (!*value || strspn(value, "0123456789") != strlen(value)) return -1;
+    errno = 0;
+    unsigned long long allocator = strtoull(value, NULL, 10);
+    if (errno || allocator > UINT32_MAX) return -1;
+    *destination = ((uint64_t)allocator << 32) | 50;
+    return 0;
+}
+
 /** Read the node identity and demo environment, set topology and endpoint configuration, and
  * reject an invalid runtime before startup. */
 CFE_Status_t BPNode_DemoConfigure(void)
@@ -155,6 +170,9 @@ CFE_Status_t BPNode_DemoConfigure(void)
     const char *value = getenv("BPNODE_DEMO_NODE");
     if (!value || strlen(value) != 1 || value[0] < '1' || value[0] > '5') return CFE_ES_BAD_ARGUMENT;
     node = (unsigned)(value[0] - '0');
+    if (read_destination_node("BPNODE_DEMO_PLAIN_DEST_ALLOCATOR", &plain_destination_node) ||
+        read_destination_node("BPNODE_DEMO_PROTECTED_DEST_ALLOCATOR", &protected_destination_node))
+        return CFE_ES_BAD_ARGUMENT;
     snprintf(node_eid, sizeof(node_eid), "ipn:%u.0", node * 10);
     const char *integrity_path = getenv("BPNODE_DEMO_BIB_KEY_FILE");
     size_t length;
@@ -167,7 +185,8 @@ CFE_Status_t BPNode_DemoConfigure(void)
         int status = 0;
         if (integrity_path && (read_file(integrity_path, integrity_key, sizeof(integrity_key), &length) ||
             length != sizeof(integrity_key))) status = -1;
-        if (!status) status = BPLib_BSL_SecurityInitWithIntegrity(key, integrity_path ? integrity_key : NULL);
+        if (!status) status = BPLib_BSL_SecurityInitForAllocator(key, integrity_path ? integrity_key : NULL,
+                                                         (uint32_t)(protected_destination_node >> 32));
         memset(integrity_key, 0, sizeof(integrity_key));
         memset(key, 0, sizeof(key));
         if (status) return CFE_ES_BAD_ARGUMENT;
@@ -182,7 +201,7 @@ CFE_Status_t BPNode_DemoConfigure(void)
         config->ChanConfigPtr->Configs[i].LocalServiceNumber = i + 1;
     }
     BPLib_PI_Config_t *channel = &config->ChanConfigPtr->Configs[0];
-    channel->DestEID = eid(50, 1);
+    channel->DestEID = eid(protected_destination_node, 1);
     channel->ReportToEID = eid(10, 0);
     channel->CustodyTransferBlkConfig.IncludeBlock = true;
     if (node == 1 && integrity_path)
@@ -253,6 +272,10 @@ CFE_Status_t BPNode_DemoConfigure(void)
         {
             strcpy(entry->ClaOutAddr, "127.0.0.1"); entry->ClaOutPort = base + node + 1;
             entry->DestEIDs[0] = pattern(50, 50, 1, 1);
+            if (protected_destination_node != 50 && protected_destination_node != plain_destination_node)
+                entry->DestEIDs[plain_destination_node == 50 ? 1 : 2] = pattern(protected_destination_node, protected_destination_node, 1, 1);
+            if (plain_destination_node != 50)
+                entry->DestEIDs[1] = pattern(plain_destination_node, plain_destination_node, 1, 1);
         }
     }
     printf("DEMO node=%u eid=%s configured; payload key=%s\n", node, node_eid,
@@ -604,7 +627,7 @@ static int deliver(const uint8_t *data, size_t length)
  * The caller has decoded the complete bundle and still owns its backing storage. */
 static BPLib_Status_t deliver_plain_sink(BPLib_Bundle_t *bundle, size_t size)
 {
-    BPLib_EID_t destination = eid(50, 1);
+    BPLib_EID_t destination = eid(plain_destination_node, 1);
     if (bundle->blocks.PrimaryBlock.BundleProcFlags != 0 ||
         bundle->blocks.PrimaryBlock.CrcType == BPLib_CRC_Type_None ||
         !BPLib_EID_IsMatch(&bundle->blocks.PrimaryBlock.DestEID, &destination) ||
