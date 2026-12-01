@@ -340,6 +340,9 @@ int32 BPNode_ClaIn_ProcessBundleInput(uint32 ContId, size_t *BundleSize)
                                                 sizeof(BPNode_AppData.ClaInData[ContId].PSP_Buffer),
                                                 &ReceivedSize, BPNODE_TCPCLA_IO_TIMEOUT_MSEC);
 #ifdef BPNODE_ENABLE_FIVE_NODE_DEMO
+                /* STCP has no segment ACK callback; archive upon complete receipt. */
+                if (BpStatus == BPLIB_SUCCESS && TcpCla->Protocol == BPLib_TCPCLA_STCP)
+                    BpStatus = BPNode_DemoCommitReport(BPNode_AppData.ClaInData[ContId].PSP_Buffer, ReceivedSize);
                 if (BpStatus == BPLIB_SUCCESS)
                     BpStatus = BPNode_DemoWire(false, BPNode_AppData.ClaInData[ContId].PSP_Buffer,
                                               sizeof(BPNode_AppData.ClaInData[ContId].PSP_Buffer), &ReceivedSize);
@@ -460,6 +463,9 @@ BPLib_Status_t BPNode_ClaIn_Setup(uint32 ContactId)
                                                  BPNODE_TCPCLA_SEGMENT_MRU,
                                                  BPNODE_TCPCLA_TRANSFER_MRU,
                                                  BPNODE_TCPCLA_KEEPALIVE_INTERVAL);
+#ifdef BPNODE_ENABLE_FIVE_NODE_DEMO
+                if (Status == BPLIB_SUCCESS) TcpCla->BeforeAcknowledge = BPNode_DemoCommitReport;
+#endif
                 BPNode_AppData.ClaInData[ContactId].TcpInitialized = (Status == BPLIB_SUCCESS);
                 if (Status == BPLIB_SUCCESS && TcpInfo->ClaOutAddr[0] == '\0' &&
                     TcpInfo->ClaInAddr[0] == '\0')

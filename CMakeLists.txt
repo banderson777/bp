@@ -68,8 +68,9 @@ endif (ENABLE_UNIT_TESTS)
 
 # The lab build explicitly opts into autonomous five-node configuration.
 if (BPNODE_ENABLE_FIVE_NODE_DEMO)
+  find_package(ZLIB REQUIRED)
   target_sources(bpnode PRIVATE fsw/src/bpnode_demo.c)
   target_include_directories(bpnode PRIVATE ../bplib/bpa/ct/src)
   target_compile_definitions(bpnode PRIVATE BPNODE_ENABLE_FIVE_NODE_DEMO)
-  target_link_libraries(bpnode ${BPNODE_DEMO_SECURITY_LIBRARY})
+  target_link_libraries(bpnode ${BPNODE_DEMO_SECURITY_LIBRARY} ZLIB::ZLIB)
 endif()

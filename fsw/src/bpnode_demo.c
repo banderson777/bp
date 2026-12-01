@@ -14,8 +14,13 @@
 #include "bplib_bi.h"
 #include "bplib_time.h"
 #include "bplib_eid.h"
+#include <libgen.h>
+#include <zlib.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <spawn.h>
+#include <sys/wait.h>
+#include <limits.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <pthread.h>
@@ -24,6 +29,7 @@
 static unsigned node;
 static uint64_t plain_destination_node = 50;
 static uint64_t protected_destination_node = 50;
+static const char *report_directory;
 static char node_eid[32];
 static uint8_t session[16];
 static uint32_t next_record;
@@ -94,6 +100,64 @@ static int write_file(const char *path, const void *data, size_t length, const c
     if (fclose(file)) result = -1;
     if (!result && rename(temporary, path)) result = -1;
     if (!result) result = sync_dir(directory);
+    return result;
+}
+
+/** Archive one locally addressed report as a full BPv7 wire bundle. Status reports
+ * are gzip-compressed at rest. CRS bundles retain their native wire encoding.
+ * Publish only complete files and keep each reception, including retransmissions.
+ */
+static int archive_report(const void *data, size_t length, BPLib_ARP_AdminRecordTypeCode_t type)
+{
+    char temporary[PATH_MAX];
+    char published[PATH_MAX];
+    const bool status_report = type == BPLib_CT_BsrRecordTypeCode;
+    int count = snprintf(temporary, sizeof(temporary), "%s/.report-XXXXXX", report_directory);
+    if (count < 0 || (size_t)count >= sizeof(temporary)) return -1;
+
+    int fd = mkstemp(temporary);
+    if (fd < 0) return -1;
+    const char *suffix = status_report ? "bsr.cbor.gz" : "crs.cbor";
+    count = snprintf(published, sizeof(published), "%s/report-%s.%s",
+                     report_directory, temporary + strlen(temporary) - 6, suffix);
+    int result = -1;
+    if (count >= 0 && (size_t)count < sizeof(published))
+    {
+        if (status_report)
+        {
+            int writer = dup(fd);
+            if (writer >= 0)
+            {
+                gzFile stream = gzdopen(writer, "wb");
+                if (stream)
+                {
+                    result = gzwrite(stream, data, (unsigned)length) == (int)length ? 0 : -1;
+                    if (gzclose(stream) != Z_OK) result = -1;
+                }
+                else close(writer);
+            }
+        }
+        else
+        {
+            int writer = dup(fd);
+            if (writer >= 0)
+            {
+                FILE *stream = fdopen(writer, "wb");
+                if (stream)
+                {
+                    result = fwrite(data, 1, length, stream) == length ? 0 : -1;
+                    if (fclose(stream)) result = -1;
+                }
+                else close(writer);
+            }
+        }
+    }
+    if (!result && fsync(fd)) result = -1;
+    if (close(fd)) result = -1;
+    /* Link rather than overwrite if a completed report already has this name. */
+    if (!result && link(temporary, published)) result = -1;
+    if (unlink(temporary)) result = -1;
+    if (!result) result = sync_dir(report_directory);
     return result;
 }
 
@@ -173,6 +237,20 @@ CFE_Status_t BPNode_DemoConfigure(void)
     if (read_destination_node("BPNODE_DEMO_PLAIN_DEST_ALLOCATOR", &plain_destination_node) ||
         read_destination_node("BPNODE_DEMO_PROTECTED_DEST_ALLOCATOR", &protected_destination_node))
         return CFE_ES_BAD_ARGUMENT;
+    const char *save_reports = getenv("BPNODE_DEMO_SAVE_REPORTS");
+    if (save_reports && strcmp(save_reports, "0") && strcmp(save_reports, "1")) return CFE_ES_BAD_ARGUMENT;
+    report_directory = NULL;
+    if (save_reports ? !strcmp(save_reports, "1") : node == 5)
+    {
+        report_directory = getenv("BPNODE_DEMO_REPORT_DIR");
+        if (!report_directory) report_directory = "bundle-reports";
+        struct stat directory;
+        char resolved[PATH_MAX];
+        if ((mkdir(report_directory, 0700) && errno != EEXIST) ||
+            stat(report_directory, &directory) || !S_ISDIR(directory.st_mode) ||
+            !realpath(report_directory, resolved) || sync_dir(dirname(resolved)))
+            return CFE_ES_BAD_ARGUMENT;
+    }
     snprintf(node_eid, sizeof(node_eid), "ipn:%u.0", node * 10);
     const char *integrity_path = getenv("BPNODE_DEMO_BIB_KEY_FILE");
     size_t length;
@@ -621,6 +699,77 @@ static int deliver(const uint8_t *data, size_t length)
     }
     else if (errno != ENOENT || write_file(path, data, length, "receipts")) return -1;
     return persist_segment(seg, count, segments, previous, sizeof(previous), false);
+}
+
+/** Run the same pinned-key BIB verifier as the Rust receiver, before archive
+ * publication. An anonymous input file avoids pipe deadlock in the cFE task. */
+static int verify_report_origin(const void *data, size_t size)
+{
+    if (!getenv("RUST_BPSEC_REPORT_KEYS")) return 0;
+    char *verifier = getenv("BPNODE_DEMO_REPORT_VERIFIER");
+    if (!verifier || verifier[0] != '/') return -1;
+    FILE *input = tmpfile();
+    if (!input) return -1;
+    int result = -1;
+    if (fwrite(data, 1, size, input) == size && !fseek(input, 0, SEEK_SET))
+    {
+        posix_spawn_file_actions_t actions;
+        if (posix_spawn_file_actions_init(&actions) == 0)
+        {
+            char number[12];
+            snprintf(number, sizeof(number), "%u", node * 10);
+            char *args[] = {verifier, number, NULL};
+            pid_t child;
+            if (!posix_spawn_file_actions_adddup2(&actions, fileno(input), STDIN_FILENO) &&
+                !posix_spawn(&child, verifier, &actions, NULL, args, environ))
+            {
+                int status;
+                pid_t exited;
+                do { exited = waitpid(child, &status, 0); } while (exited < 0 && errno == EINTR);
+                if (exited == child && WIFEXITED(status) && WEXITSTATUS(status) == 0) result = 0;
+            }
+            posix_spawn_file_actions_destroy(&actions);
+        }
+    }
+    fclose(input);
+    return result;
+}
+
+/** Durably archive locally addressed report bundles before TCPCL acknowledges them.
+ * The lab uses an indefinite bundle and a definite primary block. Inspect the
+ * unsigned flags before allocating a decoder so protected video bypasses this hook. */
+BPLib_Status_t BPNode_DemoCommitReport(void *data, size_t size)
+{
+    const uint8_t *wire = data;
+    if (!report_directory) return BPLIB_SUCCESS;
+    if (size < 4 || wire[0] != 0x9f || wire[2] != 7 || wire[3] > 27)
+        return BPLIB_CLA_IO_ERROR;
+    size_t flag_end = wire[3] < 24 ? 3 : 3 + ((size_t)1 << (wire[3] - 24));
+    if (flag_end >= size) return BPLIB_CLA_IO_ERROR;
+    if (!(wire[flag_end] & BPLIB_BUNDLE_PROC_ADMIN_RECORD_FLAG)) return BPLIB_SUCCESS;
+
+    BPLib_Instance_t *instance = &BPNode_AppData.BplibInst;
+    BPLib_Bundle_t *bundle = BPLib_MEM_BundleAlloc(&instance->pool, data, size);
+    if (!bundle) return BPLIB_NO_STOR_ERR;
+    BPLib_Status_t status = BPLib_CBOR_DecodeBundle(instance, data, size, bundle);
+    BPLib_EID_t local = eid(node * 10, 0);
+    if (status == BPLIB_SUCCESS && bundle->blocks.AdminRecordPayload &&
+        BPLib_EID_IsMatch(&bundle->blocks.PrimaryBlock.DestEID, &local))
+    {
+        BPLib_ARP_AdminRecordTypeCode_t type = bundle->blocks.AdminRecordPayload->AdminRecordType;
+        if (type == BPLib_CT_BsrRecordTypeCode || type == BPLib_CT_CrsRecordTypeCode || type == BPLib_CT_StandardCrsRecordTypeCode)
+        {
+            bundle->blocks.PrimaryBlock.MonoTime.Time = BPLib_TIME_GetMonotonicTime();
+            status = BPLib_BI_ValidateBundle(bundle);
+            if (status == BPLIB_SUCCESS && (verify_report_origin(data, size) || archive_report(data, size, type)))
+            {
+                fprintf(stderr, "DEMO node=%u could not archive bundle report\n", node);
+                status = BPLIB_CLA_IO_ERROR;
+            }
+        }
+    }
+    BPLib_MEM_BundleFree(&instance->pool, bundle);
+    return status;
 }
 
 /** Deliver an explicitly enabled, checksummed two-block bundle for the lab sink.
