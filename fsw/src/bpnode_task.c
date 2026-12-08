@@ -131,6 +131,28 @@ BPNode_TaskData_t* BPNode_GetTaskData(void)
     return TaskData;
 }
 
+/** Pace worker cycles while checking for shutdown during long configured waits. */
+static void BPNode_TaskPace(BPNode_TaskData_t *TaskData)
+{
+    uint32 remaining = BPNode_AppData.WorkerSleepMs;
+
+    if (remaining == 0)
+    {
+        return;
+    }
+    BPLib_PL_PerfLogExit(TaskData->PerfId);
+    while (remaining != 0 && CFE_ES_RunLoop(&TaskData->RunStatus))
+    {
+        const uint32 slice = remaining > 100u ? 100u : remaining;
+        if (OS_TaskDelay(slice) != OS_SUCCESS)
+        {
+            break;
+        }
+        remaining -= slice;
+    }
+    BPLib_PL_PerfLogEntry(TaskData->PerfId);
+}
+
 /* Generic child task main function */
 void BPNode_TaskMain(void)
 {
@@ -177,6 +199,7 @@ void BPNode_TaskMain(void)
 
             /* Call task type-specific main function */
             TaskData->TaskMainFunc(TaskData->TaskId);
+            BPNode_TaskPace(TaskData);
         }
         else if (Status != OS_ERROR_TIMEOUT)
         {

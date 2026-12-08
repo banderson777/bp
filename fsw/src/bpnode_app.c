@@ -29,6 +29,8 @@
 */
 
 #include "bpnode_app.h"
+#include <stdint.h>
+#include <stdlib.h>
 #ifdef BPNODE_ENABLE_FIVE_NODE_DEMO
 #include "bpnode_demo.h"
 #endif
@@ -158,6 +160,36 @@ CFE_Status_t BPNode_WakeupProcess(void)
 }
 
 /* App initialization activities */
+/** Parse a startup delay in the full OS_TaskDelay uint32 millisecond range. */
+static bool BPNode_ReadWorkerSleep(uint32 *delay)
+{
+    const char *setting = getenv("BPNODE_WORKER_SLEEP_MS");
+    *delay = 1;
+    if (setting == NULL)
+    {
+        return true;
+    }
+    *delay = 0;
+    if (*setting == '\0')
+    {
+        return false;
+    }
+    for (; *setting != '\0'; ++setting)
+    {
+        if (*setting < '0' || *setting > '9')
+        {
+            return false;
+        }
+        const uint32 digit = (uint32)(*setting - '0');
+        if (*delay > (UINT32_MAX - digit) / 10u)
+        {
+            return false;
+        }
+        *delay = *delay * 10u + digit;
+    }
+    return true;
+}
+
 CFE_Status_t BPNode_AppInit(void)
 {
     CFE_Status_t   Status;
@@ -165,6 +197,12 @@ CFE_Status_t BPNode_AppInit(void)
     int32          OsStatus;
     uint8          i;
     CFE_SB_Qos_t   PipeQOS = {0, 0};
+
+    if (!BPNode_ReadWorkerSleep(&BPNode_AppData.WorkerSleepMs))
+    {
+        CFE_ES_WriteToSysLog("BPNODE_WORKER_SLEEP_MS must be an integer from 0 to 4294967295\n");
+        return CFE_STATUS_RANGE_ERROR;
+    }
 
     BPLib_FWP_ProxyCallbacks_t Callbacks = {
         /* Time Proxy */

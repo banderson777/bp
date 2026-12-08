@@ -76,6 +76,7 @@
 */
 typedef struct
 {
+    uint32 WorkerSleepMs;                    /**< Delay after each child work cycle */
     uint32 RunStatus;                       /** \brief Run status for main processing loop */
 
     CFE_SB_PipeId_t CommandPipe;            /** \brief Pipe Id for command pipe */
