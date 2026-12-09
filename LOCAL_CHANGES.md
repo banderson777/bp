@@ -79,3 +79,13 @@ This gives a stop-and-wait peer time to issue the next transfer after its ACK.
 The yield takes place outside the session mutex. Initial idle polls, repeated
 empty receives, exhausted bit budgets and transport errors return to the
 normal scheduler. STCP, UDP and Software Bus retain their existing behavior.
+
+### Source custody admission
+
+The native demo file feeder reads `BPNODE_DEMO_SOURCE_CUSTODY_WINDOW` at
+startup. Set an unsigned decimal count or `max` for the platform's
+`ULONG_MAX`. Zero holds new source files. The default is 1,024 at lunar and
+orbital nodes and `ULONG_MAX` at Earth stations, simulated cloud nodes, and
+mission centers. Only a node originating files applies this gate. A tick admits
+at most the configured feed batch and the remaining custody slots. The window
+does not reserve memory or change downstream custody acceptance or release.

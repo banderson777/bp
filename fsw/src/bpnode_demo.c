@@ -8,6 +8,8 @@
  * Segment and part indices start at zero. Only BPF1 bypasses BPLib ingress. */
 #define _GNU_SOURCE
 #include "bpnode_demo.h"
+#include "bpnode_demo_window.h"
+#include "bplib_lab_trace.h"
 #include "bplib_bsl_security.h"
 #include "bplib_ct_db.h"
 #include "bplib_bi.h"
@@ -45,6 +47,7 @@ static pthread_mutex_t file_lock = PTHREAD_MUTEX_INITIALIZER;
 static CFE_ES_TaskId_t link_tasks[6];
 static uint64_t sequence_id;
 static unsigned feed_batch = 8;
+static unsigned long custody_window;
 static unsigned feed_delay_ms;
 static uint64_t next_feed_ms;
 static bool dropped_ccs;
@@ -263,6 +266,14 @@ CFE_Status_t BPNode_DemoConfigure(void)
     identity = lunar ? lunar_identity[node] : node * 10;
     source_node = lunar ? node <= 4 : node == 1;
     sink_node = lunar ? node >= 7 : node == 5;
+    /* Earth stations, the simulated cloud and MOCs are ground roles. */
+    if (!BPNode_DemoParseWindow(getenv("BPNODE_DEMO_SOURCE_CUSTODY_WINDOW"),
+                                node >= (lunar ? 6u : 3u), &custody_window))
+    {
+        fprintf(stderr, "Invalid BPNODE_DEMO_SOURCE_CUSTODY_WINDOW (expected 0..%lu or max)\n", ULONG_MAX);
+        return CFE_ES_BAD_ARGUMENT;
+    }
+    printf("DEMO node=%u source_custody_window=%lu\n", node, custody_window);
     contact_count = (source_node || sink_node) ? 1 : 2;
     if (lunar)
     {
@@ -601,9 +612,12 @@ void BPNode_DemoTick(void)
     pthread_mutex_lock(&instance->Ct.Lock);
     size_t outstanding = instance->Ct.BundleCountInCustody;
     pthread_mutex_unlock(&instance->Ct.Lock);
-    const size_t custody_window = 32;
-    if (outstanding >= custody_window) return;
-    for (unsigned batch = 0; batch < feed_batch && batch < custody_window - outstanding; ++batch)
+    unsigned allowance = BPNode_DemoFeedAllowance(feed_batch, outstanding, custody_window);
+#ifdef BPLIB_LUNAR_TRACE
+    if (measure_load)
+        BPLAB("source_gate", "record=%u outstanding=%zu allowance=%u", next_record, outstanding, allowance);
+#endif
+    for (unsigned batch = 0; batch < allowance; ++batch)
     {
         char path[128]; uint8_t data[8192]; size_t length;
         snprintf(path, sizeof(path), "input/%08u.adu", next_record);
