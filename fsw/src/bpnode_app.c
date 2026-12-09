@@ -59,8 +59,9 @@ void BPNode_AppMain(void)
     CFE_Status_t     Status;
     CFE_SB_Buffer_t *BufPtr;
 
-    /* Create the first Performance Log entry */
-    BPLib_PL_PerfLogEntry(BPNODE_PERF_ID);
+    /* NC installs this load of the app's proxy callbacks during AppInit.
+     * Enter the first performance interval through the local cFE binding. */
+    BPA_PERFLOGP_Entry(BPNODE_PERF_ID);
 
     /*
     ** Perform application-specific initialization
