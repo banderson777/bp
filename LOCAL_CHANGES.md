@@ -70,3 +70,12 @@ segments. Its custody acceptance test also reopens each node's SQLite store afte
 tested in the integration project; recorded historical validations refer to their
 pinned source snapshots. Publication adds attribution notices and Git packaging
 without changing the tested program logic.
+
+### TCPCLv4 ingress burst servicing
+
+After admitting a nonempty TCPCLv4 bundle, the contact worker can yield for one
+millisecond and retry a single empty receive while it has ingress bit budget.
+This gives a stop-and-wait peer time to issue the next transfer after its ACK.
+The yield takes place outside the session mutex. Initial idle polls, repeated
+empty receives, exhausted bit budgets and transport errors return to the
+normal scheduler. STCP, UDP and Software Bus retain their existing behavior.
