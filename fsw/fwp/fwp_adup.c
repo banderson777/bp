@@ -198,6 +198,11 @@ BPLib_Status_t BPA_ADUP_StopApplication(uint32_t ChanId)
     CFE_Status_t Status;
     uint8_t i;
 
+    if (atomic_load(&BPNode_AppData.InDeleteHandler))
+    {
+        return BPLIB_SUCCESS; /* ES has disposed of this application's pipes and subscriptions. */
+    }
+
     /* Unsubscribe from all configured message IDs */
     for(i = 0; i < BPNode_AppData.AduInData[ChanId].NumRecvFromMsgIds; i++)
     {

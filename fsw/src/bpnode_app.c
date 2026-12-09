@@ -33,6 +33,7 @@
 #include <stdlib.h>
 #ifdef BPNODE_ENABLE_FIVE_NODE_DEMO
 #include "bpnode_demo.h"
+#include "bplib_bsl_security.h"
 #endif
 #include "bpnode_eventids.h"
 #include "bpnode_tbl.h"
@@ -104,6 +105,10 @@ void BPNode_AppMain(void)
         }
     }
 
+#ifdef BPNODE_ENABLE_FIVE_NODE_DEMO
+    /* Drain any active crypto call and reject later work during app restart or failed startup. */
+    BPLib_BSL_SecurityClose();
+#endif
     CFE_ES_ExitApp(BPNode_AppData.RunStatus);
 }
 
@@ -198,6 +203,7 @@ CFE_Status_t BPNode_AppInit(void)
     uint8          i;
     CFE_SB_Qos_t   PipeQOS = {0, 0};
 
+    atomic_store(&BPNode_AppData.InDeleteHandler, false);
     if (!BPNode_ReadWorkerSleep(&BPNode_AppData.WorkerSleepMs))
     {
         CFE_ES_WriteToSysLog("BPNODE_WORKER_SLEEP_MS must be an integer from 0 to 4294967295\n");
@@ -493,6 +499,9 @@ void BPNode_AppExit(void)
     uint32 WorkerId;
     int32  OsStatus;
 
+    /* ES calls this delete handler after Software Bus application cleanup. Keep
+     * BPLib queue and contact teardown, but never operate on retired SB pipe IDs. */
+    atomic_store(&BPNode_AppData.InDeleteHandler, true);
     BPLib_EM_SendEvent(BPNODE_EXIT_CRIT_EID, BPLib_EM_EventType_CRITICAL,
                         "App terminating, error = %d", BPNode_AppData.RunStatus);
 
@@ -550,6 +559,10 @@ void BPNode_AppExit(void)
                             OsStatus);
     }
 
+#ifdef BPNODE_ENABLE_FIVE_NODE_DEMO
+    /* Forced app deletion can bypass the normal run-loop exit. Close is idempotent. */
+    BPLib_BSL_SecurityClose();
+#endif
     /* Cleanup Notification */
     BPNode_NotifDestroy(&BPNode_AppData.ChildStartWorkNotif);
     BPNode_NotifDestroy(&BPNode_AppData.ChildTaskInitNotif);

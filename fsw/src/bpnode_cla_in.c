@@ -609,6 +609,10 @@ BPLib_Status_t BPNode_ClaIn_Stop(uint32 ContactId)
             break;
 
         case BPLib_SB_CLA:
+            if (atomic_load(&BPNode_AppData.InDeleteHandler))
+            {
+                break; /* Software Bus has already disposed of the ingress pipe. */
+            }
             /* Unsubscribe to bundles on ingress pipe */
             CfeStatus = CFE_SB_Unsubscribe(CFE_SB_ValueToMsgId(BPNODE_CLA_IN_BUNDLE_MID),
                                         BPNode_AppData.ClaInData[ContactId].IngressPipe);

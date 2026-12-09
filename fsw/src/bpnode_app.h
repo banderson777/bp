@@ -32,6 +32,7 @@
 ** Include Files
 */
 
+#include <stdatomic.h>
 #include "cfe.h"
 #include "cfe_config.h"
 
@@ -76,6 +77,7 @@
 */
 typedef struct
 {
+    atomic_bool InDeleteHandler;             /**< cFE owns SB subscription disposal during app deletion. */
     uint32 WorkerSleepMs;                    /**< Delay after each child work cycle */
     uint32 RunStatus;                       /** \brief Run status for main processing loop */
 

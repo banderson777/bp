@@ -10,7 +10,6 @@
 #include "bpnode_demo.h"
 #include "bplib_bsl_security.h"
 #include "bplib_ct_db.h"
-#include "bplib_crc.h"
 #include "bplib_bi.h"
 #include "bplib_time.h"
 #include "bplib_eid.h"
@@ -846,26 +845,16 @@ BPLib_Status_t BPNode_DemoWire(bool outgoing, void *data, size_t capacity, size_
             return BPLIB_CLA_IO_ERROR;
         }
         BPLib_CanBlockHeader_t *payload = &bundle->blocks.PayloadHeader;
-        size_t block_size = payload->BlockOffsetEnd - payload->BlockOffsetStart + 1;
-        size_t crc_size = payload->CrcType == BPLib_CRC_Type_CRC16 ? 2 :
-                          payload->CrcType == BPLib_CRC_Type_CRC32C ? 4 : 0;
-        if (payload->DataSize == 0 || !crc_size || block_size < crc_size)
+        /* The encrypted payload has no CRC. Flip only ciphertext to exercise GCM rejection. */
+        if (!payload->DataSize || payload->DataOffsetStart >= length || payload->CrcType != BPLib_CRC_Type_None)
         {
-            printf("DEMO fault injection: invalid protected payload data=%lu crc=%lu block=%lu\n",
-                   (unsigned long)payload->DataSize, (unsigned long)payload->CrcType, (unsigned long)block_size);
             BPLib_MEM_BundleFree(&instance->pool, bundle);
             return BPLIB_CLA_IO_ERROR;
         }
-        result[payload->DataOffsetStart] ^= 1; /* Flip ciphertext, retaining a valid BP block CRC. */
-        size_t crc_offset = payload->BlockOffsetEnd + 1 - crc_size;
-        memset(result + crc_offset, 0, crc_size);
-        BPLib_CRC_Val_t crc = BPLib_CRC_Calculate(result + payload->BlockOffsetStart, block_size,
-                                                   (BPLib_CRC_Type_t)payload->CrcType);
-        for (size_t i = 0; i < crc_size; ++i)
-            result[crc_offset + i] = (uint8_t)(crc >> (8 * (crc_size - i - 1)));
+        result[payload->DataOffsetStart] ^= 1;
         BPLib_MEM_BundleFree(&instance->pool, bundle);
         tampered_ciphertext = true;
-        printf("DEMO fault injection: altered ciphertext with valid BP payload CRC at node=1\n");
+        printf("DEMO fault injection: altered ciphertext in CRC-free protected payload at node=1\n");
     }
     if (!outgoing)
     {
