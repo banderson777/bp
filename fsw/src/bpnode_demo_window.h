@@ -38,6 +38,11 @@ static inline bool BPNode_DemoParseBatch(const char *setting, unsigned *batch)
         *batch = 8U;
         return true;
     }
+    /* Historical environment settings used strtoul: preserve its leading
+     * whitespace and optional plus while rejecting negative or trailing text. */
+    setting += strspn(setting, " \t\n\r\f\v");
+    if (*setting == '+')
+        ++setting;
     unsigned long parsed;
     if (*setting < '0' || *setting > '9' ||
         !BPNode_DemoParseWindow(setting, false, &parsed) || parsed == 0 || parsed > UINT_MAX)
