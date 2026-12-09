@@ -280,6 +280,14 @@ CFE_Status_t BPNode_DemoConfigure(void)
     BPLib_PI_Config_t *channel = &config->ChanConfigPtr->Configs[0];
     channel->DestEID = eid(protected_destination_node, 1);
     channel->ReportToEID = eid(10, 0);
+    /* RFC 9171 section 4.3.1 defines Report-to independently of the destination.
+     * The lab permits reports at the source or the ground collector. */
+    const char *report_to = getenv("BPNODE_DEMO_REPORT_TO");
+    if (report_to)
+    {
+        if (strcmp(report_to, "ipn:50.0")) return CFE_ES_BAD_ARGUMENT;
+        channel->ReportToEID = eid(50, 0);
+    }
     channel->CustodyTransferBlkConfig.IncludeBlock = true;
     if (node == 1 && integrity_path)
     {
@@ -290,7 +298,20 @@ CFE_Status_t BPNode_DemoConfigure(void)
     }
     channel->AduWrapping = true;
     channel->AduUnwrapping = false;
-    channel->Lifetime = 3600000;
+    /* The RFC 9171 section 4.3.1 lifetime is a duration in milliseconds.
+     * Seven days is the lab default for intermittent contacts. */
+    unsigned long lifetime = 7UL * 24 * 60 * 60 * 1000;
+    const char *lifetime_setting = getenv("BPNODE_DEMO_BUNDLE_LIFETIME_MS");
+    if (lifetime_setting)
+    {
+        char *end;
+        errno = 0;
+        lifetime = strtoul(lifetime_setting, &end, 10);
+        if (errno || !*lifetime_setting || *end || lifetime == 0 ||
+            lifetime > BPLIB_MAX_LIFETIME_ALLOWED)
+            return CFE_ES_BAD_ARGUMENT;
+    }
+    channel->Lifetime = (uint32_t)lifetime;
     BPLib_EID_Pattern_t all = pattern(10, 50, 0, 1);
     for (size_t i = 0; i < sizeof(config->AuthConfigPtr->AuthSrcEIDs)/sizeof(all); ++i)
         config->AuthConfigPtr->AuthSrcEIDs[i] = all;
@@ -301,7 +322,7 @@ CFE_Status_t BPNode_DemoConfigure(void)
     for (size_t i = 0; i < sizeof(config->MibPsConfigPtr->Sources)/sizeof(config->MibPsConfigPtr->Sources[0]); ++i)
     {
         config->MibPsConfigPtr->Sources[i].SrcEIDs[0] = all;
-        config->MibPsConfigPtr->Sources[i].Configs[0] = 3600000;
+        config->MibPsConfigPtr->Sources[i].Configs[0] = (uint32_t)lifetime;
     }
     config->StorConfigPtr->StorageSet[0].SrcEIDs[0] = all;
     config->StorConfigPtr->StorageSet[0].StorageSize = 256 * 1024 * 1024;
@@ -335,7 +356,9 @@ CFE_Status_t BPNode_DemoConfigure(void)
         BPLib_CLA_ContactsSet_t *entry = &config->ContactsConfigPtr->ContactSet[contact];
         memset(entry, 0, sizeof(*entry));
         entry->CLAType = BPLib_TCP_CLA;
-        entry->RetransmitTimeout = 3000;
+        /* A 64-bundle window can take several wakeups to cross a contact.
+         * Allow downstream custody processing before sending it again. */
+        entry->RetransmitTimeout = 30000;
         entry->CSTimeTrigger = 1000;
         entry->CSSizeTrigger = BPLIB_MINIMUM_ENCODED_CCS_LEN + 10;
         entry->IngressBitsPerCycle = entry->EgressBitsPerCycle = 20000000;
@@ -348,7 +371,7 @@ CFE_Status_t BPNode_DemoConfigure(void)
         else
         {
             strcpy(entry->ClaOutAddr, "127.0.0.1"); entry->ClaOutPort = base + node + 1;
-            entry->DestEIDs[0] = pattern(50, 50, 1, 1);
+            entry->DestEIDs[0] = pattern(50, 50, 0, 1);
             if (protected_destination_node != 50 && protected_destination_node != plain_destination_node)
                 entry->DestEIDs[plain_destination_node == 50 ? 1 : 2] = pattern(protected_destination_node, protected_destination_node, 1, 1);
             if (plain_destination_node != 50)
@@ -394,12 +417,15 @@ static void link_loop(unsigned contact)
         if (BPLib_CLA_GetContactRunState(contact, &state) != BPLIB_SUCCESS) goto failed;
         if (state == BPLIB_CLA_STARTED)
         {
-            /* Socket liveness is observed under the transport lock. */
+            /* A busy contact must not delay the next scheduler wakeup for
+             * the other contact or storage workers. Check it on the next tick. */
             BPLib_TCPCLA_t *cla = &BPNode_AppData.ClaInData[contact].TcpCla;
-            pthread_mutex_lock(&cla->IoLock);
-            bool closed = cla->SocketFd == BPLIB_INVALID_SOCKET;
-            pthread_mutex_unlock(&cla->IoLock);
-            if (closed) (void)BPLib_CLA_ContactStop(instance, contact);
+            if (pthread_mutex_trylock(&cla->IoLock) == 0)
+            {
+                bool closed = cla->SocketFd == BPLIB_INVALID_SOCKET;
+                pthread_mutex_unlock(&cla->IoLock);
+                if (closed) (void)BPLib_CLA_ContactStop(instance, contact);
+            }
         }
         else
         {
@@ -469,7 +495,15 @@ void BPNode_DemoTick(void)
     }
     BPLib_CLA_ContactRunState_t state;
     if (BPLib_CLA_GetContactRunState(0, &state) != BPLIB_SUCCESS || state != BPLIB_CLA_STARTED) return;
-    for (unsigned batch = 0; batch < feed_batch; ++batch)
+    /* Leave room for custody signals and retransmissions while the first hop
+     * drains. Resume from the same input record on the next scheduler tick. */
+    BPLib_Instance_t *instance = &BPNode_AppData.BplibInst;
+    pthread_mutex_lock(&instance->Ct.Lock);
+    size_t outstanding = instance->Ct.BundleCountInCustody;
+    pthread_mutex_unlock(&instance->Ct.Lock);
+    const size_t custody_window = 32;
+    if (outstanding >= custody_window) return;
+    for (unsigned batch = 0; batch < feed_batch && batch < custody_window - outstanding; ++batch)
     {
         char path[128]; uint8_t data[8192]; size_t length;
         snprintf(path, sizeof(path), "input/%08u.adu", next_record);
@@ -505,7 +539,9 @@ void BPNode_DemoTick(void)
             printf("DEMO source accepted file=%u\n", file_number);
             continue;
         }
-        BPLib_Status_t ingress_status = BPLib_PI_Ingress(&BPNode_AppData.BplibInst, 0, data, length);
+        /* This task also wakes the worker that drains the queue. Never wait
+         * for queue space here; the numbered input remains on disk. */
+        BPLib_Status_t ingress_status = BPLib_PI_TryIngress(&BPNode_AppData.BplibInst, 0, data, length);
         if (ingress_status != BPLIB_SUCCESS)
         {
             printf("DEMO source ingress=%d record=%u length=%lu\n", ingress_status, next_record, (unsigned long)length);
@@ -799,18 +835,18 @@ static BPLib_Status_t deliver_plain_sink(BPLib_Bundle_t *bundle, size_t size)
 }
 
 /** Protect outgoing node-1 data or authenticate and persist incoming node-5 data.
- * Administrative bundles and relay traffic pass through; return failure without publishing the
- * transformed buffer. */
+ * Locally addressed reports can be archived before normal ingress. Administrative bundles
+ * otherwise pass through without video security processing. */
 BPLib_Status_t BPNode_DemoWire(bool outgoing, void *data, size_t capacity, size_t *size)
 {
-    if ((outgoing && node != 1) || (!outgoing && node != 5)) return BPLIB_SUCCESS;
+    if ((outgoing && node != 1) || (!outgoing && node != 5 && !report_directory)) return BPLIB_SUCCESS;
     BPLib_Instance_t *instance = &BPNode_AppData.BplibInst;
     BPLib_Bundle_t *bundle;
     BPLib_Status_t status;
     bundle = BPLib_MEM_BundleAlloc(&instance->pool, data, *size);
     if (!bundle) return BPLIB_NO_STOR_ERR;
     status = BPLib_CBOR_DecodeBundle(instance, data, *size, bundle);
-    bool admin = status == BPLIB_SUCCESS && (bundle->blocks.PrimaryBlock.BundleProcFlags & 2);
+    bool admin = status == BPLIB_SUCCESS && (bundle->blocks.PrimaryBlock.BundleProcFlags & BPLIB_BUNDLE_PROC_ADMIN_RECORD_FLAG);
     const char *plain_sink = getenv("BPNODE_DEMO_PLAIN_SINK");
     if (!outgoing && node == 5 && status == BPLIB_SUCCESS && !admin &&
         plain_sink && !strcmp(plain_sink, "1") &&
@@ -821,7 +857,7 @@ BPLib_Status_t BPNode_DemoWire(bool outgoing, void *data, size_t capacity, size_
         return status;
     }
     BPLib_MEM_BundleFree(&instance->pool, bundle);
-    if ((outgoing && status != BPLIB_SUCCESS) || admin) return status;
+    if ((!outgoing && node != 5) || (outgoing && status != BPLIB_SUCCESS) || admin) return status;
     if (outgoing && getenv("BPNODE_DEMO_OMIT_BCB"))
     {
         printf("DEMO fault injection: omitted BCB at node=1\n");
