@@ -542,7 +542,10 @@ CFE_Status_t BPNode_DemoStart(void)
         printf("DEMO node=%u storage-full fault hook enabled\n", node);
     }
     if (recover_custody()) return CFE_ES_BAD_ARGUMENT;
-    static void (*const workers[])(void) = {link_zero, link_one, link_two, link_three, link_four, link_five};
+    /* cFE copies each entry point at task creation. Keep this lookup local to
+     * startup so delivery-only hosts can link without the cFS task runtime,
+     * including when ASan registers every static object in this file. */
+    void (*const workers[])(void) = {link_zero, link_one, link_two, link_three, link_four, link_five};
     CFE_Status_t status = CFE_SUCCESS;
     for (unsigned i = 0; i < contact_count && status == CFE_SUCCESS; ++i)
     {

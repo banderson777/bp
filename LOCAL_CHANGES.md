@@ -10,6 +10,13 @@ manifest identify local work; commit history records the exact changes. Detailed
 fix reviews, regression tests and validation evidence live in the main integration
 repository's docs/ directory. This branch supports the native integration lab.
 
+## Native delivery sanitizer test
+
+The demo looks up each contact worker when it starts the corresponding cFE child task.
+The entry-point table is local to startup. This lets the standalone delivery regression
+exercise the same receipt and file-publication code under AddressSanitizer without linking
+the cFE scheduler or replacing it with test stubs.
+
 ## Four-MOC load measurements
 
 In the four-MOC demo, setting `BPNODE_DEMO_MEASURE_LOAD` records source admission,
