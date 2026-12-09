@@ -10,6 +10,13 @@ manifest identify local work; commit history records the exact changes. Detailed
 fix reviews, regression tests and validation evidence live in the main integration
 repository's docs/ directory. This branch supports the native integration lab.
 
+## Four-MOC load measurements
+
+In the four-MOC demo, setting `BPNODE_DEMO_MEASURE_LOAD` records source admission,
+protected ingress and authenticated application delivery on the Linux monotonic clock.
+The integration load runner enables this probe and joins the records to the offered
+segments. Its custody acceptance test also reopens each node's SQLite store after shutdown.
+
 ## Modified and added source/configuration
 
 - `CMakeLists.txt`
