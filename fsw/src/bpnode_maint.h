@@ -53,7 +53,7 @@ typedef struct
 {
     BPNode_TaskData_t TaskData;         /** \brief Task data */
     bool              CleanStor;        /** \brief Flag for whether to clean storage */
-    uint32            LastGarbageCollectCycle;
+    int64_t           LastMaintenanceMs; /**< Monotonic time of the last periodic maintenance pass. */
 } BPNode_MaintData_t;
 
 

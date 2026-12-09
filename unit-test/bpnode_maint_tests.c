@@ -57,60 +57,54 @@ void Test_BPNode_MaintCreateTask_CrErr(void)
                 "Failed to create Maintenance Task. Error = 0x%08X.");    
 }
 
-/* Test nominal task initialization */
+/* A restart establishes a fresh elapsed-time baseline at the platform clock. */
 void Test_BPNode_Maint_TaskInit_Nominal(void)
 {
-    uint32 TaskId = 0;
-
-    UtAssert_INT32_EQ(BPNode_Maint_TaskInit(TaskId), CFE_SUCCESS);
+    UT_SetDefaultReturnValue(UT_KEY(BPLib_TIME_GetMonotonicTime), 5000);
+    UtAssert_INT32_EQ(BPNode_Maint_TaskInit(0), CFE_SUCCESS);
+    UtAssert_True(BPNode_AppData.MaintData.LastMaintenanceMs == 5000, "Startup establishes the clock baseline");
 }
 
-/* Test maintenace main loop runs nominal tasks once per second */
+/* Drive one real maintenance wakeup at a controlled platform time. */
+static void WakeAt(int32 Milliseconds)
+{
+    UT_SetDefaultReturnValue(UT_KEY(BPLib_TIME_GetMonotonicTime), Milliseconds);
+    BPNode_Maint_TaskMain(0);
+}
+
+/* Early, repeated, delayed and reset clock values must not cause extra passes.
+ * Egress still receives service on every wakeup, including quiet ones. */
 void Test_BPNode_Maint_TaskMain_Nominal(void)
 {
-    uint32 TaskId = 0;
-
-    UT_SetDeferredRetcode(UT_KEY(BPNode_NotifGetCount), 1, 0);
-    UT_SetDeferredRetcode(UT_KEY(BPNode_NotifGetCount), 1, BPNODE_MAX_EXP_WAKEUP_RATE);
-
-    UtAssert_VOIDCALL(BPNode_Maint_TaskMain(TaskId));
-
-    UtAssert_STUB_COUNT(BPLib_NC_CleanupStorage, 0);
+    UT_SetDefaultReturnValue(UT_KEY(BPLib_TIME_GetMonotonicTime), 5000);
+    BPNode_Maint_TaskInit(0);
+    WakeAt(5200);
+    WakeAt(5999);
+    UtAssert_STUB_COUNT(BPLib_NC_RunMaintenanceActivities, 0);
+    WakeAt(6000);
+    WakeAt(6000);
     UtAssert_STUB_COUNT(BPLib_NC_RunMaintenanceActivities, 1);
-    UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
+    WakeAt(10725);
+    UtAssert_STUB_COUNT(BPLib_NC_RunMaintenanceActivities, 2);
+    WakeAt(25);
+    WakeAt(1024);
+    UtAssert_STUB_COUNT(BPLib_NC_RunMaintenanceActivities, 2);
+    WakeAt(1025);
+    UtAssert_STUB_COUNT(BPLib_NC_RunMaintenanceActivities, 3);
+    UtAssert_STUB_COUNT(BPLib_STOR_Egress, 8);
+    UtAssert_STUB_COUNT(BPLib_NC_CleanupStorage, 0);
 }
 
-/* Test maintenace main loop cleans storage when prompted by the notif */
+/* An explicit cleanup request is independent of the periodic deadline. */
 void Test_BPNode_Maint_TaskMain_Cleanup(void)
 {
-    uint32 TaskId = 0;
-
+    BPNode_Maint_TaskInit(0);
     UT_SetDeferredRetcode(UT_KEY(BPNode_NotifGetCount), 1, 1);
-    UT_SetDeferredRetcode(UT_KEY(BPNode_NotifGetCount), 1, BPNODE_MAX_EXP_WAKEUP_RATE);
-
-    UtAssert_VOIDCALL(BPNode_Maint_TaskMain(TaskId));
-
+    WakeAt(1);
     UtAssert_STUB_COUNT(BPLib_NC_CleanupStorage, 1);
-    UtAssert_STUB_COUNT(BPLib_NC_RunMaintenanceActivities, 1);
-    UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
-}
-
-/* Test maintenace main loop does nothing when woken up outside of the 1hz rate */
-void Test_BPNode_Maint_TaskMain_QuietWakeup(void)
-{
-    #if BPNODE_MAX_EXP_WAKEUP_RATE != 0
-    uint32 TaskId = 0;
-
-    UT_SetDeferredRetcode(UT_KEY(BPNode_NotifGetCount), 1, 0);
-    UT_SetDeferredRetcode(UT_KEY(BPNode_NotifGetCount), 1, BPNODE_MAX_EXP_WAKEUP_RATE - 1);
-
-    UtAssert_VOIDCALL(BPNode_Maint_TaskMain(TaskId));
-
-    UtAssert_STUB_COUNT(BPLib_TIME_MaintenanceActivities, 0);
-    UtAssert_STUB_COUNT(BPLib_STOR_FlushPending, 0);
-    UtAssert_STUB_COUNT(BPLib_STOR_GarbageCollect, 0);
-    UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
-    #endif
+    UtAssert_STUB_COUNT(BPNode_NotifUnset, 1);
+    UtAssert_STUB_COUNT(BPLib_NC_RunMaintenanceActivities, 0);
+    UtAssert_STUB_COUNT(BPLib_STOR_Egress, 1);
 }
 
 /* Register the test cases to execute with the unit test tool */
@@ -123,5 +117,4 @@ void UtTest_Setup(void)
 
     ADD_TEST(Test_BPNode_Maint_TaskMain_Nominal);
     ADD_TEST(Test_BPNode_Maint_TaskMain_Cleanup);
-    ADD_TEST(Test_BPNode_Maint_TaskMain_QuietWakeup);
 }

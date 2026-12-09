@@ -459,6 +459,14 @@ CFE_Status_t BPNode_DemoConfigure(void)
 /** Return a borrowed process-local string for the configured node's EID. */
 const char *BPNode_DemoNodeEid(void) { return node_eid; }
 
+/** Supply one scheduler wake in the native lab, which runs without SCH_LAB.
+ * Feed first so workers can service the newly admitted records on this wake. */
+static void wake_demo_workers(void)
+{
+    BPNode_DemoTick();
+    BPNode_NotifSet(&BPNode_AppData.ChildStartWorkNotif);
+}
+
 /** Drive one configured neighbor contact and its bidirectional bundle queues from a cFS child
  * task. */
 static void link_loop(unsigned contact)
@@ -475,15 +483,9 @@ static void link_loop(unsigned contact)
     if (setup_status != BPLIB_SUCCESS) goto failed;
     for (;;)
     {
-        /* The lab does not depend on SCH_LAB. Generate the same wakeup message
-         * locally so the five-process mission has one less app/table failure
-         * surface and remains deterministic in isolated runtime directories. */
         if (contact == 0)
         {
-            BPNode_DemoTick();
-            /* The standalone lab omits SCH_LAB. Drive the same child work
-             * notification directly from its contact timer. */
-            BPNode_NotifSet(&BPNode_AppData.ChildStartWorkNotif);
+            wake_demo_workers();
         }
         BPLib_CLA_ContactRunState_t state;
         if (BPLib_CLA_GetContactRunState(contact, &state) != BPLIB_SUCCESS) goto failed;
@@ -507,7 +509,19 @@ static void link_loop(unsigned contact)
             else
                 printf("DEMO node=%u contact=%u start=%d state=%d\n", node, contact, start_status, state);
         }
-        OS_TaskDelay(200);
+        /* Contact zero owns the demo scheduler. The four-MOC profile has a
+         * 10 Hz work schedule. Give workers a second opportunity to process
+         * arrivals between 200 ms contact checks. Other contact tasks never issue work wakes. */
+        if (four_mocs && contact == 0)
+        {
+            OS_TaskDelay(100);
+            wake_demo_workers();
+            OS_TaskDelay(100);
+        }
+        else
+        {
+            OS_TaskDelay(200);
+        }
     }
 failed:
     fprintf(stderr, "DEMO node=%u contact=%u setup failed\n", node, contact);

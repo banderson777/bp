@@ -10,6 +10,26 @@ manifest identify local work; commit history records the exact changes. Detailed
 fix reviews, regression tests and validation evidence live in the main integration
 repository's docs/ directory. This branch supports the native integration lab.
 
+## Elapsed-time maintenance
+
+The maintenance child uses the platform monotonic clock to service the one-second
+BPLib maintenance interval on the first available wakeup. The previous counter assumed
+ten work notifications per second. The lunar demo supplies about five, so time-based
+custody signal checks and storage cleanup could take two seconds or longer between
+passes. One late wakeup services the interval once. A backwards clock reading starts
+a fresh interval. Storage egress still runs on every wakeup, and a requested cleanup
+still runs immediately on that wakeup. The maintenance unit test drives a controlled
+clock through startup, early, exact, late, repeated and backwards readings.
+
+## Four-MOC worker schedule
+
+In the ten-node demo, contact zero supplies the 10 Hz work schedule while the link
+tasks check their contacts at 200 ms intervals. A work wake between contact checks
+lets a source retry admission and lets workers service new data or returning custody
+signals sooner. Other contacts cannot issue work wakes. The five- and seven-node
+profiles retain their original work cadence. A virtual-time integration regression
+exercises the actual link loop without relying on host timing.
+
 ## Native delivery sanitizer test
 
 The demo looks up each contact worker when it starts the corresponding cFE child task.

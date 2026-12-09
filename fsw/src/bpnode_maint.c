@@ -65,13 +65,14 @@ CFE_Status_t BPNode_MaintCreateTask(void)
 
 CFE_Status_t BPNode_Maint_TaskInit(uint32 TaskId)
 {
+    BPNode_AppData.MaintData.LastMaintenanceMs = BPLib_TIME_GetMonotonicTime();
     return CFE_SUCCESS;
 }
 
 void BPNode_Maint_TaskMain(uint32 TaskId)
 {
     BPLib_Status_t Status;
-    uint32         WorkNotifCount;
+    int64_t        NowMs;
 
     /* Check if main task has indicated that storage should be cleaned up */
     if (BPNode_NotifGetCount(&BPNode_AppData.ChildTaskCleanStorNotif) > 0)
@@ -81,14 +82,17 @@ void BPNode_Maint_TaskMain(uint32 TaskId)
         BPNode_NotifUnset(&BPNode_AppData.ChildTaskCleanStorNotif);
     }
 
-    WorkNotifCount = BPNode_NotifGetCount(&BPNode_AppData.ChildStartWorkNotif);
-
-    /* Activities that should only be done once per second */
-    if (WorkNotifCount >= (BPNode_AppData.MaintData.LastGarbageCollectCycle + BPNODE_MAX_EXP_WAKEUP_RATE) ||
-        WorkNotifCount < BPNode_AppData.MaintData.LastGarbageCollectCycle)
+    /* Custody time triggers and durable release processing use elapsed time.
+     * A slow or coalesced scheduler must not stretch a second into ten wakes.
+     * After a long gap, run once. Rebase if the platform clock restarts. */
+    NowMs = BPLib_TIME_GetMonotonicTime();
+    if (NowMs < BPNode_AppData.MaintData.LastMaintenanceMs)
     {
-        BPNode_AppData.MaintData.LastGarbageCollectCycle = WorkNotifCount;
-
+        BPNode_AppData.MaintData.LastMaintenanceMs = NowMs;
+    }
+    else if ((uint64_t)NowMs - (uint64_t)BPNode_AppData.MaintData.LastMaintenanceMs >= 1000u)
+    {
+        BPNode_AppData.MaintData.LastMaintenanceMs = NowMs;
         BPLib_NC_RunMaintenanceActivities(&BPNode_AppData.BplibInst);
     }
 
