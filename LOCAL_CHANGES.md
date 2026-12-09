@@ -10,6 +10,10 @@ manifest identify local work; commit history records the exact changes. Detailed
 fix reviews, regression tests and validation evidence live in the main integration
 repository's docs/ directory. This branch supports the native integration lab.
 
+## Orbital contact worker diagnostics
+
+The instrumented four-MOC mission marks the service intervals of the ground-facing orbital egress worker and the reciprocal ground ingress worker. These marks distinguish a worker waiting for its next wake from a worker already busy serving a transfer. The ordinary flight build omits the diagnostic calls.
+
 ## Elapsed-time maintenance
 
 The maintenance child uses the platform monotonic clock to service the one-second

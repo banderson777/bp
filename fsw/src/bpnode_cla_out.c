@@ -28,6 +28,7 @@
 ** Include Files
 */
 
+#include "bplib_lab_trace.h"
 #include "bpnode_app.h"
 #ifdef BPNODE_ENABLE_FIVE_NODE_DEMO
 #include "bpnode_demo.h"
@@ -158,6 +159,9 @@ void BPNode_ClaOut_TaskMain(uint32 ContactId)
         int64_t StartTime = BPLib_TIME_GetMonotonicTime();
         #endif
 
+#ifdef BPLIB_LUNAR_TRACE
+        if (lab_egress_contact(ContactId)) BPLAB("orb_worker", "active=1");
+#endif
         while (Status == BPLIB_SUCCESS &&
                 (BPNode_AppData.ClaOutData[ContactId].BitsEgressed < 
                 BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.EgressBitsPerCycle))
@@ -174,6 +178,9 @@ void BPNode_ClaOut_TaskMain(uint32 ContactId)
                                   BPLib_TIME_GetMonotonicTime() - StartTime);
         #endif
 
+#ifdef BPLIB_LUNAR_TRACE
+        if (lab_egress_contact(ContactId)) BPLAB("orb_worker", "active=0");
+#endif
         if (BPNode_AppData.ClaOutData[ContactId].BitsEgressed < BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.EgressBitsPerCycle)
         {
             BPNode_AppData.ClaOutData[ContactId].BitsEgressed = 0;
