@@ -102,17 +102,17 @@ BPLib_CLA_ContactsTable_t ContactsTable = {
                 .IngressBitsPerCycle = 20000000,      /* Ingress rate, 20 Mb per cycle */
                 .EgressBitsPerCycle  = 20000000       /* Egress rate, 20 Mb per cycle */
             },
-#if BPLIB_MAX_NUM_CONTACTS == 4
-            /* Validate this unused slot at boot before the lunar lab assigns
-             * a loopback port and the peer's route. */
-            [3] = {
-                .CLAType = BPLib_TCP_CLA,
-                .RetransmitTimeout = 30000,
-                .CSTimeTrigger = 1000,
-                .CSSizeTrigger = BPLIB_MINIMUM_ENCODED_CCS_LEN + 10,
-                .IngressBitsPerCycle = 20000000,
-                .EgressBitsPerCycle = 20000000
-            }
+#if BPLIB_MAX_NUM_CONTACTS >= 4
+            /* Extra bootstrap slots must validate before the lab installs its routes. */
+#define LUNAR_CONTACT_DEFAULTS { .CLAType = BPLib_TCP_CLA, .RetransmitTimeout = 30000, \
+    .CSTimeTrigger = 1000, .CSSizeTrigger = BPLIB_MINIMUM_ENCODED_CCS_LEN + 10, \
+    .IngressBitsPerCycle = 20000000, .EgressBitsPerCycle = 20000000 }
+            [3] = LUNAR_CONTACT_DEFAULTS,
+#if BPLIB_MAX_NUM_CONTACTS >= 6
+            [4] = LUNAR_CONTACT_DEFAULTS,
+            [5] = LUNAR_CONTACT_DEFAULTS,
+#endif
+#undef LUNAR_CONTACT_DEFAULTS
 #endif
         }
 };

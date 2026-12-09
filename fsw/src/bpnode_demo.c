@@ -26,12 +26,12 @@
 #include <time.h>
 
 static unsigned node, identity, contact_count;
-static bool lunar, source_node, sink_node;
+static bool lunar, four_mocs, source_node, sink_node;
 /* Indices are native process numbers; addresses are BP node numbers. Each
  * row lists duplex neighbors. The lower-numbered process opens the contact. */
-static const unsigned lunar_identity[] = {0, 10, 11, 12, 13, 30, 40, 50};
-static const unsigned lunar_peers[][4] = {
-    {0}, {5}, {5}, {5}, {6}, {1,2,3,6}, {4,5,7}, {6}
+static const unsigned lunar_identity[] = {0, 10, 11, 12, 13, 30, 40, 50, 51, 52, 53};
+static const unsigned lunar_peers[][6] = {
+    {0}, {5}, {5}, {5}, {6}, {1,2,3,6}, {4,5,7,8,9,10}, {6}, {6}, {6}, {6}
 };
 static uint64_t plain_destination_node = 50;
 static uint64_t protected_destination_node = 50;
@@ -42,7 +42,7 @@ static uint32_t next_record;
 static uint32_t acknowledged_files;
 static bool feed_done;
 static pthread_mutex_t file_lock = PTHREAD_MUTEX_INITIALIZER;
-static CFE_ES_TaskId_t link_tasks[4];
+static CFE_ES_TaskId_t link_tasks[6];
 static uint64_t sequence_id;
 static unsigned feed_batch = 8;
 static unsigned feed_delay_ms;
@@ -239,23 +239,29 @@ CFE_Status_t BPNode_DemoConfigure(void)
 {
     const char *value = getenv("BPNODE_DEMO_NODE");
     const char *profile = getenv("BPNODE_DEMO_TOPOLOGY");
-    lunar = profile && strcmp(profile, "lunar-four") == 0;
-    if ((profile && !lunar) || (lunar && BPLIB_MAX_NUM_CONTACTS < 4) ||
-        !value || strlen(value) != 1 || *value < '1' || *value > (lunar ? '7' : '5'))
+    four_mocs = profile && strcmp(profile, "four-mocs") == 0;
+    lunar = four_mocs || (profile && strcmp(profile, "lunar-four") == 0);
+    if ((profile && !lunar) || (lunar && BPLIB_MAX_NUM_CONTACTS < (four_mocs ? 6 : 4)) || !value)
         return CFE_ES_BAD_ARGUMENT;
-    node = (unsigned)(*value - '0');
+    if (four_mocs && strcmp(value, "10") == 0) node = 10;
+    else if (strlen(value) == 1 && *value >= '1' && *value <= (four_mocs ? '9' : lunar ? '7' : '5'))
+        node = (unsigned)(*value - '0');
+    else return CFE_ES_BAD_ARGUMENT;
     identity = lunar ? lunar_identity[node] : node * 10;
     source_node = lunar ? node <= 4 : node == 1;
-    sink_node = node == (lunar ? 7u : 5u);
+    sink_node = lunar ? node >= 7 : node == 5;
     contact_count = (source_node || sink_node) ? 1 : 2;
     if (lunar)
     {
         contact_count = 0;
-        while (contact_count < 4 && lunar_peers[node][contact_count]) ++contact_count;
+        unsigned slots = !four_mocs && node == 6 ? 3 : 6;
+        while (contact_count < slots && lunar_peers[node][contact_count]) ++contact_count;
     }
     if (read_destination_node("BPNODE_DEMO_PLAIN_DEST_ALLOCATOR", &plain_destination_node) ||
         read_destination_node("BPNODE_DEMO_PROTECTED_DEST_ALLOCATOR", &protected_destination_node))
         return CFE_ES_BAD_ARGUMENT;
+    if (four_mocs && (source_node || sink_node))
+        protected_destination_node = source_node ? 49 + node : identity;
     const char *save_reports = getenv("BPNODE_DEMO_SAVE_REPORTS");
     if (save_reports && strcmp(save_reports, "0") && strcmp(save_reports, "1")) return CFE_ES_BAD_ARGUMENT;
     report_directory = NULL;
@@ -282,7 +288,10 @@ CFE_Status_t BPNode_DemoConfigure(void)
         int status = 0;
         if (integrity_path && (read_file(integrity_path, integrity_key, sizeof(integrity_key), &length) ||
             length != sizeof(integrity_key))) status = -1;
-        if (!status && lunar) status = BPLib_BSL_SecurityInitLunar(key, integrity_path ? integrity_key : NULL,
+        if (!status && four_mocs)
+            status = BPLib_BSL_SecurityInitLunarPair(key, integrity_path ? integrity_key : NULL,
+                                                     source_node ? node : node - 6);
+        else if (!status && lunar) status = BPLib_BSL_SecurityInitLunar(key, integrity_path ? integrity_key : NULL,
                                                                source_node ? identity : 0);
         else if (!status) status = BPLib_BSL_SecurityInitForAllocator(key, integrity_path ? integrity_key : NULL,
                                                          (uint32_t)(protected_destination_node >> 32));
@@ -334,13 +343,13 @@ CFE_Status_t BPNode_DemoConfigure(void)
             return CFE_ES_BAD_ARGUMENT;
     }
     channel->Lifetime = (uint32_t)lifetime;
-    BPLib_EID_Pattern_t all = pattern(10, 50, 0, 1);
+    BPLib_EID_Pattern_t all = pattern(10, four_mocs ? 53 : 50, 0, 1);
     for (size_t i = 0; i < sizeof(config->AuthConfigPtr->AuthSrcEIDs)/sizeof(all); ++i)
         config->AuthConfigPtr->AuthSrcEIDs[i] = all;
     for (size_t i = 0; i < sizeof(config->CustodyConfigPtr->AuthCustodySrc)/sizeof(all); ++i)
         config->CustodyConfigPtr->AuthCustodySrc[i] = pattern(10, lunar ? 13 : 10, 1, 1);
     for (size_t i = 0; i < sizeof(config->CustodianConfigPtr->AuthCustodians)/sizeof(all); ++i)
-        config->CustodianConfigPtr->AuthCustodians[i] = pattern(10, 50, 0, 0);
+        config->CustodianConfigPtr->AuthCustodians[i] = pattern(10, four_mocs ? 53 : 50, 0, 0);
     for (size_t i = 0; i < sizeof(config->MibPsConfigPtr->Sources)/sizeof(config->MibPsConfigPtr->Sources[0]); ++i)
     {
         config->MibPsConfigPtr->Sources[i].SrcEIDs[0] = all;
@@ -370,7 +379,7 @@ CFE_Status_t BPNode_DemoConfigure(void)
     {
         char *end;
         unsigned long parsed = strtoul(port_base, &end, 10);
-        if (*end || parsed < 1024 || parsed > (lunar ? 65529u : 65530u)) return CFE_ES_BAD_ARGUMENT;
+        if (*end || parsed < 1024 || parsed > (four_mocs ? 65526u : lunar ? 65529u : 65530u)) return CFE_ES_BAD_ARGUMENT;
         base = (unsigned)parsed;
     }
     for (unsigned contact = 0; contact < (lunar ? BPLIB_MAX_NUM_CONTACTS : 2); ++contact)
@@ -390,17 +399,26 @@ CFE_Status_t BPNode_DemoConfigure(void)
              * unused TCP slots dormant without creating a PSP network device. */
             if (contact >= contact_count) continue;
             unsigned peer = lunar_peers[node][contact];
+            /* Each edge has a unique listener. Ground fans out on offsets
+             * 6..9; the other lunar links use the sending process number. */
+            unsigned sender = peer < node ? peer : node;
+            unsigned receiver = peer < node ? node : peer;
+            unsigned port = base + (sender == 6 ? receiver - 1 : sender);
             if (peer < node)
             {
                 strcpy(entry->ClaInAddr, "127.0.0.1");
-                entry->ClaInPort = base + peer;
+                entry->ClaInPort = port;
                 entry->DestEIDs[0] = pattern(lunar_identity[peer], lunar_identity[peer], 0, 0);
             }
             else
             {
                 strcpy(entry->ClaOutAddr, "127.0.0.1");
-                entry->ClaOutPort = base + node;
-                entry->DestEIDs[0] = pattern(50, 50, 0, 1);
+                entry->ClaOutPort = port;
+                unsigned first = 50, last = 50;
+                if (four_mocs && source_node) first = last = 49 + node;
+                if (four_mocs && node == 5) last = 52;
+                if (four_mocs && node == 6) first = last = lunar_identity[peer];
+                entry->DestEIDs[0] = pattern(first, last, 0, 1);
             }
         }
         else if (contact == 0 && node > 1)
@@ -490,6 +508,10 @@ static void link_one(void) { link_loop(1); }
 static void link_two(void) { link_loop(2); }
 /** Drive the fourth duplex neighbor in the lunar relay profile. */
 static void link_three(void) { link_loop(3); }
+/** Drive the fifth ground-station contact for dedicated MOC forwarding. */
+static void link_four(void) { link_loop(4); }
+/** Drive the sixth ground-station contact for dedicated MOC forwarding. */
+static void link_five(void) { link_loop(5); }
 
 /** Prepare runtime directories, recover stored custody, and start the link workers after
  * application configuration. */
@@ -507,7 +529,7 @@ CFE_Status_t BPNode_DemoStart(void)
         printf("DEMO node=%u storage-full fault hook enabled\n", node);
     }
     if (recover_custody()) return CFE_ES_BAD_ARGUMENT;
-    static void (*const workers[])(void) = {link_zero, link_one, link_two, link_three};
+    static void (*const workers[])(void) = {link_zero, link_one, link_two, link_three, link_four, link_five};
     CFE_Status_t status = CFE_SUCCESS;
     for (unsigned i = 0; i < contact_count && status == CFE_SUCCESS; ++i)
     {
@@ -899,10 +921,13 @@ BPLib_Status_t BPNode_DemoWire(bool outgoing, void *data, size_t capacity, size_
     if (trace_ingress && status == BPLIB_SUCCESS && !admin)
     {
         /* Observe routing from primary blocks without exposing protected payloads. */
-        printf("DEMO lunar ingress source=%llu time=%llu seq=%llu\n",
+        char destination[48] = "";
+        if (four_mocs) snprintf(destination, sizeof(destination), " destination=%llu",
+                                (unsigned long long)bundle->blocks.PrimaryBlock.DestEID.Node);
+        printf("DEMO lunar ingress source=%llu time=%llu seq=%llu%s\n",
                (unsigned long long)bundle->blocks.PrimaryBlock.SrcEID.Node,
                (unsigned long long)bundle->blocks.PrimaryBlock.Timestamp.CreateTime,
-               (unsigned long long)bundle->blocks.PrimaryBlock.Timestamp.SequenceNumber);
+               (unsigned long long)bundle->blocks.PrimaryBlock.Timestamp.SequenceNumber, destination);
     }
     const char *plain_sink = getenv("BPNODE_DEMO_PLAIN_SINK");
     if (!outgoing && sink_node && status == BPLIB_SUCCESS && !admin &&
