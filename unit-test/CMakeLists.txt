@@ -28,7 +28,8 @@ add_cfe_coverage_stubs("bpnode_internal"
   stubs/bpnode_maint_stubs.c
   stubs/fwp_clap_stubs.c
   stubs/bpnode_notif_stubs.c
-  ../../../psp/fsw/modules/iodriver/ut-stubs/iodriver_base_stubs.c
+  # Mission applications may live outside the cFS bundle (as in the five-node lab).
+  "${CFEPSP_SOURCE_DIR}/fsw/modules/iodriver/ut-stubs/iodriver_base_stubs.c"
 )
 
 # Link with the cfe core stubs and unit test assert libs
@@ -40,9 +41,9 @@ target_link_libraries(coverage-bpnode_internal-stubs
 
 # Include and expose unit test utilities, fsw/inc, and fsw/src includes
 target_include_directories(coverage-bpnode_internal-stubs PUBLIC utilities)
-target_include_directories(coverage-bpnode_internal-stubs PUBLIC ../fsw/inc)
-target_include_directories(coverage-bpnode_internal-stubs PUBLIC ../fsw/src)
-target_include_directories(coverage-bpnode_internal-stubs PUBLIC ../fsw/fwp)
+# Stub signatures include the same BPNode and TCP adapter headers as the flight app.
+target_include_directories(coverage-bpnode_internal-stubs PUBLIC
+    $<TARGET_PROPERTY:bpnode,INTERFACE_INCLUDE_DIRECTORIES>)
 
 # Generate a dedicated "testrunner" executable for each test file
 # Accomplish this by cycling through all the app's source files, there must be
