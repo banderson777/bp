@@ -381,14 +381,12 @@ CFE_Status_t BPNode_DemoConfigure(void)
     }
     config->StorConfigPtr->StorageSet[0].SrcEIDs[0] = all;
     config->StorConfigPtr->StorageSet[0].StorageSize = 256 * 1024 * 1024;
-    const char *batch = getenv("BPNODE_DEMO_FEED_BATCH");
-    if (batch)
+    if (!BPNode_DemoParseBatch(getenv("BPNODE_DEMO_FEED_BATCH"), &feed_batch))
     {
-        char *end;
-        unsigned long parsed = strtoul(batch, &end, 10);
-        if (!*batch || *end || parsed < 1 || parsed > 8) return CFE_ES_BAD_ARGUMENT;
-        feed_batch = (unsigned)parsed;
+        fprintf(stderr, "Invalid BPNODE_DEMO_FEED_BATCH (expected 1..%u)\n", UINT_MAX);
+        return CFE_ES_BAD_ARGUMENT;
     }
+    printf("DEMO node=%u feed_batch=%u\n", node, feed_batch);
     const char *delay = getenv("BPNODE_DEMO_FEED_DELAY_MS");
     if (delay)
     {

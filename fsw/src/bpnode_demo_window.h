@@ -29,6 +29,23 @@ static inline bool BPNode_DemoParseWindow(const char *setting, bool ground, unsi
     return true;
 }
 
+/** Parse the positive decimal per-tick file budget. Eight is the startup
+ * default. Reject zero, nondecimal input and values wider than unsigned. */
+static inline bool BPNode_DemoParseBatch(const char *setting, unsigned *batch)
+{
+    if (setting == NULL)
+    {
+        *batch = 8U;
+        return true;
+    }
+    unsigned long parsed;
+    if (*setting < '0' || *setting > '9' ||
+        !BPNode_DemoParseWindow(setting, false, &parsed) || parsed == 0 || parsed > UINT_MAX)
+        return false;
+    *batch = (unsigned)parsed;
+    return true;
+}
+
 /** Return the smaller of the tick budget and available custody slots. Check
  * for a full window before subtracting so over-capacity and maximum-width
  * counters cannot wrap into a large admission allowance. */

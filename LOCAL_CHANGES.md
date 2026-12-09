@@ -89,3 +89,9 @@ orbital nodes and `ULONG_MAX` at Earth stations, simulated cloud nodes, and
 mission centers. Only a node originating files applies this gate. A tick admits
 at most the configured feed batch and the remaining custody slots. The window
 does not reserve memory or change downstream custody acceptance or release.
+
+The file feeder also accepts `BPNODE_DEMO_FEED_BATCH` from 1 through
+`UINT_MAX`, with a default of eight files per scheduler tick. A tick ends
+early when the next file is absent, the custody allowance is exhausted or
+native ingress refuses the file. A refused file remains at the head of the
+input for the next tick.
