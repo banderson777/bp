@@ -336,7 +336,9 @@ int32 BPNode_ClaIn_ProcessBundleInput(uint32 ContId, size_t *BundleSize)
             {
                 BPLib_TCPCLA_t *TcpCla = &BPNode_AppData.ClaInData[ContId].TcpCla;
                 size_t ReceivedSize = 0;
-                BpStatus = BPLib_TCPCLA_Receive(TcpCla, BPNode_AppData.ClaInData[ContId].PSP_Buffer,
+                /* The scheduler will poll again. Keep the dispatcher available
+                 * for outbound bundles and custody signals when the socket is idle. */
+                BpStatus = BPLib_TCPCLA_TryReceive(TcpCla, BPNode_AppData.ClaInData[ContId].PSP_Buffer,
                                                 sizeof(BPNode_AppData.ClaInData[ContId].PSP_Buffer),
                                                 &ReceivedSize, BPNODE_TCPCLA_IO_TIMEOUT_MSEC);
 #ifdef BPNODE_ENABLE_FIVE_NODE_DEMO

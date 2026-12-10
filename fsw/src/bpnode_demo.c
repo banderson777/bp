@@ -178,7 +178,19 @@ CFE_Status_t BPNode_DemoConfigure(void)
     channel->CustodyTransferBlkConfig.IncludeBlock = true;
     channel->AduWrapping = true;
     channel->AduUnwrapping = false;
-    channel->Lifetime = 3600000;
+    /* Allow intermittent contacts without tying expiration to the player. */
+    unsigned long lifetime = 7UL * 24 * 60 * 60 * 1000;
+    const char *lifetime_setting = getenv("BPNODE_DEMO_BUNDLE_LIFETIME_MS");
+    if (lifetime_setting)
+    {
+        char *end;
+        errno = 0;
+        lifetime = strtoul(lifetime_setting, &end, 10);
+        if (errno || !*lifetime_setting || *end || lifetime == 0 ||
+            lifetime > BPLIB_MAX_LIFETIME_ALLOWED)
+            return CFE_ES_BAD_ARGUMENT;
+    }
+    channel->Lifetime = (uint32_t)lifetime;
     BPLib_EID_Pattern_t all = pattern(10, 50, 0, 1);
     for (size_t i = 0; i < sizeof(config->AuthConfigPtr->AuthSrcEIDs)/sizeof(all); ++i)
         config->AuthConfigPtr->AuthSrcEIDs[i] = all;
@@ -189,7 +201,7 @@ CFE_Status_t BPNode_DemoConfigure(void)
     for (size_t i = 0; i < sizeof(config->MibPsConfigPtr->Sources)/sizeof(config->MibPsConfigPtr->Sources[0]); ++i)
     {
         config->MibPsConfigPtr->Sources[i].SrcEIDs[0] = all;
-        config->MibPsConfigPtr->Sources[i].Configs[0] = 3600000;
+        config->MibPsConfigPtr->Sources[i].Configs[0] = (uint32_t)lifetime;
     }
     config->StorConfigPtr->StorageSet[0].SrcEIDs[0] = all;
     config->StorConfigPtr->StorageSet[0].StorageSize = 256 * 1024 * 1024;
@@ -223,7 +235,9 @@ CFE_Status_t BPNode_DemoConfigure(void)
         BPLib_CLA_ContactsSet_t *entry = &config->ContactsConfigPtr->ContactSet[contact];
         memset(entry, 0, sizeof(*entry));
         entry->CLAType = BPLib_TCP_CLA;
-        entry->RetransmitTimeout = 3000;
+        /* A 64-bundle window can take several wakeups to cross a contact.
+         * Allow downstream custody processing before sending it again. */
+        entry->RetransmitTimeout = 30000;
         entry->CSTimeTrigger = 1000;
         entry->CSSizeTrigger = BPLIB_MINIMUM_ENCODED_CCS_LEN + 10;
         entry->IngressBitsPerCycle = entry->EgressBitsPerCycle = 20000000;
@@ -278,12 +292,15 @@ static void link_loop(unsigned contact)
         if (BPLib_CLA_GetContactRunState(contact, &state) != BPLIB_SUCCESS) goto failed;
         if (state == BPLIB_CLA_STARTED)
         {
-            /* Socket liveness is observed under the transport lock. */
+            /* A busy contact must not delay the next scheduler wakeup for
+             * the other contact or storage workers. Check it on the next tick. */
             BPLib_TCPCLA_t *cla = &BPNode_AppData.ClaInData[contact].TcpCla;
-            pthread_mutex_lock(&cla->IoLock);
-            bool closed = cla->SocketFd == BPLIB_INVALID_SOCKET;
-            pthread_mutex_unlock(&cla->IoLock);
-            if (closed) (void)BPLib_CLA_ContactStop(instance, contact);
+            if (pthread_mutex_trylock(&cla->IoLock) == 0)
+            {
+                bool closed = cla->SocketFd == BPLIB_INVALID_SOCKET;
+                pthread_mutex_unlock(&cla->IoLock);
+                if (closed) (void)BPLib_CLA_ContactStop(instance, contact);
+            }
         }
         else
         {
@@ -389,7 +406,9 @@ void BPNode_DemoTick(void)
             printf("DEMO source accepted file=%u\n", file_number);
             continue;
         }
-        BPLib_Status_t ingress_status = BPLib_PI_Ingress(&BPNode_AppData.BplibInst, 0, data, length);
+        /* This task also wakes the worker that drains the queue. Never wait
+         * for queue space here; the numbered input remains on disk. */
+        BPLib_Status_t ingress_status = BPLib_PI_TryIngress(&BPNode_AppData.BplibInst, 0, data, length);
         if (ingress_status != BPLIB_SUCCESS)
         {
             printf("DEMO source ingress=%d record=%u length=%lu\n", ingress_status, next_record, (unsigned long)length);
