@@ -346,8 +346,8 @@ CFE_Status_t BPNode_DemoConfigure(void)
     channel->CustodyTransferBlkConfig.IncludeBlock = true;
     if (source_node && integrity_path)
     {
-        /* Reserve three of the lab's five extension slots for BPSec.
-         * Keep Bundle Age and the custody transfer block on the wire. */
+        /* Originate Age, CTEB, BIB and two BCBs. Leave room for a
+         * transit station to add its own Previous Node block. */
         channel->PrevNodeBlkConfig.IncludeBlock = false;
         channel->HopCountBlkConfig.IncludeBlock = false;
     }
