@@ -720,9 +720,10 @@ static int persist_segment(uint32_t seg, uint32_t count, uint32_t segments,
     else if (fflush(file) || fsync(fileno(file))) result = -1;
     if (fclose(file)) result = -1;
     if (!published && !result && rename(temporary, output)) result = -1;
-    /* Existing output also needs this boundary: an earlier rename can survive
-     * an fsync error even though the directory entry is not yet durable. */
-    if (!result) result = sync_dir("output");
+    /* Each data ADU needs a directory barrier before acceptance, even on
+     * replay. EOF validates the whole set while holding file_lock and does
+     * one shared directory sync after the last validation or reconstruction. */
+    if (!result && !require_all) result = sync_dir("output");
     if (!published && !result) printf("DEMO segment=%u persisted\n", seg);
     return result;
 }
@@ -825,6 +826,10 @@ static int deliver(const uint8_t *data, size_t length)
             if (!parts || parts > 65536 ||
                 persist_segment(i, parts, segments, previous, sizeof(previous), true)) return -1;
         }
+        /* Rebuilt files were individually flushed and synced above. Order
+         * every rename before publishing or reaccepting the completion marker.
+         * A failed barrier must also be retried for existing output. */
+        if (segments && sync_dir("output")) return -1;
         if (!access("output/complete", F_OK))
         {
             if (read_file("output/complete", previous, sizeof(previous), &previous_length) ||

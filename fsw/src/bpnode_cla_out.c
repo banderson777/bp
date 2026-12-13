@@ -209,12 +209,13 @@ int32 BPNode_ClaOut_ProcessBundleOutput(uint32 ContId, size_t *MsgSize)
     /* Get next bundle from CLA */
     BPLib_PL_PerfLogExit(BPNode_AppData.ClaOutData[ContId].TaskData.PerfId);
 
-    Status = BPLib_CLA_Egress(&BPNode_AppData.BplibInst,
+    int64_t Ticket = 0;
+    Status = BPLib_CLA_EgressBegin(&BPNode_AppData.BplibInst,
                                 ContId,
                                 BPNode_AppData.ClaOutData[ContId].OutBuffer.Payload,
                                 MsgSize,
                                 BPNODE_CLA_PSP_OUTPUT_BUFFER_SIZE,
-                                BPNODE_DATA_TIMEOUT_MSEC);
+                                BPNODE_DATA_TIMEOUT_MSEC, &Ticket);
 
     BPLib_PL_PerfLogEntry(BPNode_AppData.ClaOutData[ContId].TaskData.PerfId);
 
@@ -287,6 +288,17 @@ int32 BPNode_ClaOut_ProcessBundleOutput(uint32 ContId, size_t *MsgSize)
                 break;
         }
 
+        /* For TCPCLv4 the send returns success only after the final transfer
+         * ACK. Every exit from the switch, including a failed demo transform,
+         * returns ownership to storage. Other CLAs retain handoff semantics. */
+        BPLib_Status_t Completion = BPLib_CLA_EgressComplete(&BPNode_AppData.BplibInst, Ticket,
+                                                             Status == BPLIB_SUCCESS);
+        if (Completion != BPLIB_SUCCESS)
+        {
+            BPLib_EM_SendEvent(BPNODE_CLA_OUT_LIB_LOAD_ERR_EID, BPLib_EM_EventType_ERROR,
+                               "[CLA Out #%d]: Failed to record send completion, error = %d", ContId, Completion);
+            if (Status == BPLIB_SUCCESS) Status = Completion;
+        }
         CFE_MSG_SetSize(CFE_MSG_PTR(BPNode_AppData.ClaOutData[ContId].OutBuffer.TelemetryHeader), 0);
     }
 
