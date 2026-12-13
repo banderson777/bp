@@ -27,6 +27,13 @@
 #ifndef BPNODE_CLA_IN_H
 #define BPNODE_CLA_IN_H
 
+/** Number of 1 ms idle rechecks after a successful TCPCLv4 admission.
+ * Set to zero to return on the first empty poll. No delay on idle entry. */
+#ifndef BPNODE_TCPCLA_BURST_RECHECKS
+#define BPNODE_TCPCLA_BURST_RECHECKS 8u
+#endif
+
+
 /*
 ** Include Files
 */

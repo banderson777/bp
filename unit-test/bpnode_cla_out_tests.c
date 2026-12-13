@@ -179,6 +179,7 @@ void Test_BPNode_ClaOut_TaskMain_MaxBundles(void)
 
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
     UtAssert_STUB_COUNT(BPLib_CLA_Egress, NumProcessedBundles);
+    UtAssert_STUB_COUNT(BPLib_CLA_EgressComplete, NumProcessedBundles);
 }
 
 /* Test BPNode_ClaOut_TaskMain when bundle egress is disabled */

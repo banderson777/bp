@@ -73,12 +73,25 @@ without changing the tested program logic.
 
 ### TCPCLv4 ingress burst servicing
 
-After admitting a nonempty TCPCLv4 bundle, the contact worker can yield for one
-millisecond and retry a single empty receive while it has ingress bit budget.
-This gives a stop-and-wait peer time to issue the next transfer after its ACK.
-The yield takes place outside the session mutex. Initial idle polls, repeated
-empty receives, exhausted bit budgets and transport errors return to the
-normal scheduler. STCP, UDP and Software Bus retain their existing behavior.
+After a nonempty TCPCLv4 receive, the contact worker can recheck an empty
+poll up to `BPNODE_TCPCLA_BURST_RECHECKS` times (default 8, formerly 1).
+Each wait yields for 1 ms outside the session mutex. A sender often needs
+more than one millisecond to commit its response deadline after a transfer
+ACK. The worker returns on initial idle, exhausted bit or recheck budget,
+failed delay or transport error. STCP, UDP and Software Bus are unchanged.
+
+### Custody send completion
+
+`fsw/src/bpnode_cla_out.c` pairs BPLib's EgressBegin and EgressComplete
+around the actual send, including demo encoding errors. TCPCL success means
+the final segment was acknowledged. Only a custody disposition or expiration
+can end retention. Rebuild against the matching BPLib headers and library.
+
+In `fsw/src/bpnode_demo.c` EOF still validates every authenticated receipt
+against the output. Reconstructed files retain their per-file data sync.
+One output-directory barrier covers all validated files before completion.
+An ordinary data ADU and the completion marker keep separate syncs.
+This reduces the chance that an EOF response misses the sender's contact.
 
 ### Source custody admission
 

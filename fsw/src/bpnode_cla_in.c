@@ -178,7 +178,7 @@ void BPNode_ClaIn_TaskMain(uint32 ContactId)
 #endif
         const bool TcpclBurst = BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.CLAType == BPLib_TCP_CLA &&
                                 BPNode_AppData.ClaInData[ContactId].TcpCla.Protocol == BPLib_TCPCLA_TCPCLV4;
-        bool RecheckAfterBundle = false;
+        uint32 Rechecks = 0;
 
         while (Status == BPLIB_SUCCESS &&
                 (BPNode_AppData.ClaInData[ContactId].BitsIngressed <
@@ -188,14 +188,14 @@ void BPNode_ClaIn_TaskMain(uint32 ContactId)
             if (Status == BPLIB_SUCCESS)
             {
                 BPNode_AppData.ClaInData[ContactId].BitsIngressed += (BundleSize * BPNODE_BITS_PER_BYTE);
-                RecheckAfterBundle = TcpclBurst && BundleSize > 0;
+                Rechecks = TcpclBurst && BundleSize > 0 ? BPNODE_TCPCLA_BURST_RECHECKS : 0;
             }
-            else if (Status == BPLIB_CLA_TIMEOUT && BundleSize == 0 && RecheckAfterBundle)
+            else if (Status == BPLIB_CLA_TIMEOUT && BundleSize == 0 && Rechecks > 0)
             {
-                /* A stop-and-wait peer can send its next bundle only after our ACK.
-                 * Yield outside the session lock once to let the next header arrive.
-                 * An initially idle contact or a second empty poll ends this cycle. */
-                RecheckAfterBundle = false;
+                /* A stop-and-wait sender may commit its custody deadline
+                 * between the ACK and next header. Yield outside the dispatcher
+                 * lock in bounded 1 ms slices, only following real traffic. */
+                --Rechecks;
                 if (OS_TaskDelay(1) == OS_SUCCESS)
                 {
                     Status = BPLIB_SUCCESS;
