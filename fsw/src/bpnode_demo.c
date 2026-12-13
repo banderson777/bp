@@ -522,19 +522,20 @@ static void link_loop(unsigned contact)
             else
                 printf("DEMO node=%u contact=%u start=%d state=%d\n", node, contact, start_status, state);
         }
-        /* Contact zero owns the demo scheduler. The five-node and four-MOC labs use a
-         * 10 Hz work schedule. Give workers a second opportunity to process
-         * arrivals between 200 ms contact checks. Other contact tasks never issue work wakes. */
-        if ((!lunar || four_mocs) && contact == 0)
+        /* Keep contact checks at 200 ms. Bulk five-node transfers can miss
+         * a worker wake while a sender commits its custody deadline. Service
+         * those queues every 25 ms without increasing contact polling or
+         * changing the paced and lunar schedules. Only contact zero wakes. */
+        unsigned interval = 200;
+        if (contact == 0 && (!lunar || four_mocs))
+            interval = (lunar || feed_delay_ms) ? 100 : 25;
+
+        for (unsigned elapsed = interval; elapsed < 200; elapsed += interval)
         {
-            OS_TaskDelay(100);
+            OS_TaskDelay(interval);
             wake_demo_workers();
-            OS_TaskDelay(100);
         }
-        else
-        {
-            OS_TaskDelay(200);
-        }
+        OS_TaskDelay(interval);
     }
 failed:
     fprintf(stderr, "DEMO node=%u contact=%u setup failed\n", node, contact);
