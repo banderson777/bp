@@ -29,6 +29,8 @@
 
 #include "bpnode_app.h"
 #include "bpnode_maint.h"
+#include "bplib_ct.h"
+#include "bplib_stor.h"
 
 /*
 ** Function Definitions
@@ -82,7 +84,7 @@ void BPNode_Maint_TaskMain(uint32 TaskId)
         BPNode_NotifUnset(&BPNode_AppData.ChildTaskCleanStorNotif);
     }
 
-    /* Custody time triggers and durable release processing use elapsed time.
+    /* Full maintenance uses elapsed time.
      * A slow or coalesced scheduler must not stretch a second into ten wakes.
      * After a long gap, run once. Rebase if the platform clock restarts. */
     NowMs = BPLib_TIME_GetMonotonicTime();
@@ -94,6 +96,15 @@ void BPNode_Maint_TaskMain(uint32 TaskId)
     {
         BPNode_AppData.MaintData.LastMaintenanceMs = NowMs;
         BPLib_NC_RunMaintenanceActivities(&BPNode_AppData.BplibInst);
+    }
+    else
+    {
+        /* A partial batch must commit before it can be acknowledged. Service
+         * short custody deadlines between the full maintenance passes, which
+         * already perform these operations. */
+        (void) BPLib_STOR_FlushPending(&BPNode_AppData.BplibInst);
+        (void) BPLib_STOR_ReclaimReleased(&BPNode_AppData.BplibInst);
+        BPLib_CT_CheckCcsTimeout(&BPNode_AppData.BplibInst);
     }
 
     /* Load bundles from storage into memory */

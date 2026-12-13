@@ -28,6 +28,8 @@
 */
 
 #include "bpnode_maint.h"
+#include "bplib_stor.h"
+#include "bplib_ct.h"
 #include "bpnode_test_utils.h"
 
 
@@ -91,6 +93,10 @@ void Test_BPNode_Maint_TaskMain_Nominal(void)
     UtAssert_STUB_COUNT(BPLib_NC_RunMaintenanceActivities, 2);
     WakeAt(1025);
     UtAssert_STUB_COUNT(BPLib_NC_RunMaintenanceActivities, 3);
+    /* Four intermediate wakes, three full passes and one clock rebase. */
+    UtAssert_STUB_COUNT(BPLib_STOR_FlushPending, 4);
+    UtAssert_STUB_COUNT(BPLib_STOR_ReclaimReleased, 4);
+    UtAssert_STUB_COUNT(BPLib_CT_CheckCcsTimeout, 4);
     UtAssert_STUB_COUNT(BPLib_STOR_Egress, 8);
     UtAssert_STUB_COUNT(BPLib_NC_CleanupStorage, 0);
 }

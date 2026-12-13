@@ -381,7 +381,11 @@ CFE_Status_t BPNode_DemoConfigure(void)
     }
     config->StorConfigPtr->StorageSet[0].SrcEIDs[0] = all;
     config->StorConfigPtr->StorageSet[0].StorageSize = 256 * 1024 * 1024;
-    if (!BPNode_DemoParseBatch(getenv("BPNODE_DEMO_FEED_BATCH"), &feed_batch))
+    /* Use half the native lab's 64-slot egress depth per bulk wake.
+     * Preserve explicit budgets and the paced and lunar profiles. */
+    const char *budget = getenv("BPNODE_DEMO_FEED_BATCH");
+    if (!budget && !lunar && !getenv("BPNODE_DEMO_FEED_DELAY_MS")) budget = "32";
+    if (!BPNode_DemoParseBatch(budget, &feed_batch))
     {
         fprintf(stderr, "Invalid BPNODE_DEMO_FEED_BATCH (expected 1..%u)\n", UINT_MAX);
         return CFE_ES_BAD_ARGUMENT;
@@ -518,10 +522,10 @@ static void link_loop(unsigned contact)
             else
                 printf("DEMO node=%u contact=%u start=%d state=%d\n", node, contact, start_status, state);
         }
-        /* Contact zero owns the demo scheduler. The four-MOC profile has a
+        /* Contact zero owns the demo scheduler. The five-node and four-MOC labs use a
          * 10 Hz work schedule. Give workers a second opportunity to process
          * arrivals between 200 ms contact checks. Other contact tasks never issue work wakes. */
-        if (four_mocs && contact == 0)
+        if ((!lunar || four_mocs) && contact == 0)
         {
             OS_TaskDelay(100);
             wake_demo_workers();
