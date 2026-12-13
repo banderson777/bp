@@ -29,6 +29,37 @@
 
 #include "bpnode_cla_out.h"
 #include "bpnode_test_utils.h"
+#include "bplib_tcp_cla.h"
+#ifdef BPNODE_ENABLE_FIVE_NODE_DEMO
+#include "bpnode_demo.h"
+
+/* Keep the CLA output runner independent of the demo and socket runtime. */
+BPLib_Status_t BPNode_DemoWire(bool outgoing, void *data, size_t capacity, size_t *size)
+{
+    (void)outgoing;
+    (void)data;
+    (void)capacity;
+    (void)size;
+    return UT_DEFAULT_IMPL(BPNode_DemoWire);
+}
+
+bool BPNode_DemoDropCcs(const void *data, size_t size)
+{
+    (void)data;
+    (void)size;
+    return UT_DEFAULT_IMPL(BPNode_DemoDropCcs);
+}
+#endif
+
+BPLib_Status_t BPLib_TCPCLA_Send(BPLib_TCPCLA_t *Cla, const void *Bundle, size_t Size, uint32_t TimeoutMs)
+{
+    (void)Cla;
+    (void)Bundle;
+    (void)Size;
+    (void)TimeoutMs;
+    return UT_DEFAULT_IMPL(BPLib_TCPCLA_Send);
+}
+
 
 /*
 ** Function Definitions
@@ -339,15 +370,30 @@ void Test_BPNode_ClaOut_ProcessBundleOutput_EppNom(void)
 
 void Test_BPNode_ClaOut_ProcessBundleOutput_TcpNom(void)
 {
-    size_t BundleSize;
+    size_t BundleSize = 10;
     uint32 ContactId = 0;
 
     BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.CLAType = BPLib_TCP_CLA;
 
     UtAssert_UINT32_EQ(BPNode_ClaOut_ProcessBundleOutput(ContactId, &BundleSize), BPLIB_SUCCESS);
 
+    UtAssert_STUB_COUNT(BPLib_TCPCLA_Send, 1);
+    UtAssert_STUB_COUNT(BPLib_CLA_EgressComplete, 1);
     UtAssert_STUB_COUNT(CFE_SB_TransmitMsg, 0);
     UtAssert_STUB_COUNT(CFE_PSP_IODriver_Command, 0);
+}
+
+void Test_BPNode_ClaOut_ProcessBundleOutput_TcpFailure(void)
+{
+    size_t BundleSize = 10;
+    uint32 ContactId = 0;
+
+    BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.CLAType = BPLib_TCP_CLA;
+    UT_SetDefaultReturnValue(UT_KEY(BPLib_TCPCLA_Send), BPLIB_ERROR);
+
+    UtAssert_INT32_EQ(BPNode_ClaOut_ProcessBundleOutput(ContactId, &BundleSize), BPLIB_ERROR);
+    UtAssert_STUB_COUNT(BPLib_TCPCLA_Send, 1);
+    UtAssert_STUB_COUNT(BPLib_CLA_EgressComplete, 1);
 }
 
 void Test_BPNode_ClaOut_ProcessBundleOutput_Default(void)
@@ -676,6 +722,7 @@ void UtTest_Setup(void)
     ADD_TEST(Test_BPNode_ClaOut_ProcessBundleOutput_LtpNom);
     ADD_TEST(Test_BPNode_ClaOut_ProcessBundleOutput_EppNom);
     ADD_TEST(Test_BPNode_ClaOut_ProcessBundleOutput_TcpNom);
+    ADD_TEST(Test_BPNode_ClaOut_ProcessBundleOutput_TcpFailure);
     ADD_TEST(Test_BPNode_ClaOut_ProcessBundleOutput_Default);
     ADD_TEST(Test_BPNode_ClaOut_ProcessBundleOutput_FailedBPLibEgress);
     ADD_TEST(Test_BPNode_ClaOut_ProcessBundleOutput_CLATimeout);
