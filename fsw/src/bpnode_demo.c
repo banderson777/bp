@@ -115,7 +115,15 @@ static int write_file(const char *path, const void *data, size_t length, const c
 {
     char temporary[256];
     if (snprintf(temporary, sizeof(temporary), "%s.tmp", path) >= (int)sizeof(temporary)) return -1;
-    FILE *file = fopen(temporary, "wb");
+    FILE *file;
+    if (!strcmp(path, "pq.source"))
+    {
+        int fd = open(temporary, O_WRONLY | O_CREAT | O_EXCL, 0600);
+        if (fd < 0) return -1;
+        file = fdopen(fd, "wb");
+        if (!file) { close(fd); return -1; }
+    }
+    else file = fopen(temporary, "wb");
     if (!file) return -1;
     int result = fwrite(data, 1, length, file) != length || fflush(file) || fsync(fileno(file)) ? -1 : 0;
     if (fclose(file)) result = -1;
@@ -123,6 +131,50 @@ static int write_file(const char *path, const void *data, size_t length, const c
     if (!result) result = sync_dir(directory);
     return result;
 }
+
+#ifdef BPNODE_PQ
+#include "bpnode_pq.h"
+#include <openssl/crypto.h>
+
+static bool pq_mode, pq_ready, pq_sent;
+static uint8_t pq_packet[PQ_SIZE];
+
+/* The sender must reuse its encapsulation after a restart. The receiver
+ * persists only the public package and re-verifies it on every reopen. */
+static int install_package(uint8_t *incoming)
+{
+    uint8_t state[PQ_SIZE + 96];
+    uint8_t *keys = state + PQ_SIZE;
+    int rc = -1;
+    size_t len;
+    if (pq_ready) return incoming && memcmp(incoming, pq_packet, PQ_SIZE) ? -1 : 0;
+    if (source_node)
+    {
+        if (access("pq.source", F_OK) == 0)
+        {
+            if (read_file("pq.source", state, sizeof(state), &len) || len != sizeof(state) ||
+                BPNode_CheckSavedPackage(session, state)) goto done;
+        }
+        else if (errno != ENOENT || BPNode_Package(1, session, state, keys) ||
+                 write_file("pq.source", state, sizeof(state), ".")) goto done;
+    }
+    else
+    {
+        if (incoming) memcpy(state, incoming, PQ_SIZE);
+        else if (read_file("pq.package", state, PQ_SIZE, &len) || len != PQ_SIZE) goto done;
+        if (BPNode_Package(0, session, state, keys) ||
+            (incoming && write_file("pq.package", state, PQ_SIZE, "."))) goto done;
+    }
+    if (BPLib_BSL_SecurityInitForAllocator(keys, keys+32, 0)) goto done;
+    memcpy(pq_packet, state, PQ_SIZE);
+    pq_ready = true;
+    printf("BPK1 node=%u installed ML-KEM-768 ML-DSA-65\n", node);
+    rc = 0;
+done:
+    OPENSSL_cleanse(state, sizeof(state));
+    return rc;
+}
+#endif
 
 /** Archive one locally addressed report as a full BPv7 wire bundle. Status reports
  * are gzip-compressed at rest. CRS bundles retain their native wire encoding.
@@ -304,7 +356,19 @@ CFE_Status_t BPNode_DemoConfigure(void)
     const char *integrity_path = getenv("BPNODE_DEMO_BIB_KEY_FILE");
     size_t length;
     if (read_file("session", session, sizeof(session), &length) || length != sizeof(session)) return CFE_ES_BAD_ARGUMENT;
-    if (source_node || sink_node)
+    if (getenv("BPNODE_DEMO_PQ"))
+    {
+#ifndef BPNODE_PQ
+        return CFE_ES_BAD_ARGUMENT;
+#else
+        if (lunar || protected_destination_node != 50 || getenv("BPNODE_DEMO_PLAIN_SINK") ||
+            getenv("BPNODE_DEMO_OMIT_BCB")) return CFE_ES_BAD_ARGUMENT;
+        pq_mode = source_node || sink_node;
+        if (pq_mode && access(source_node ? "pq.source" : "pq.package", F_OK) == 0 &&
+            install_package(NULL)) return CFE_ES_BAD_ARGUMENT;
+#endif
+    }
+    else if (source_node || sink_node)
     {
         uint8_t key[32];
         if (read_file("video.key", key, sizeof(key), &length) || length != sizeof(key)) return CFE_ES_BAD_ARGUMENT;
@@ -609,6 +673,15 @@ void BPNode_DemoTick(void)
     }
     BPLib_CLA_ContactRunState_t state;
     if (BPLib_CLA_GetContactRunState(0, &state) != BPLIB_SUCCESS || state != BPLIB_CLA_STARTED) return;
+#ifdef BPNODE_PQ
+    if (pq_mode && !pq_sent)
+    {
+        if (install_package(NULL) ||
+            BPLib_PI_TryIngress(&BPNode_AppData.BplibInst, 0, pq_packet, PQ_SIZE) != BPLIB_SUCCESS)
+            return;
+        pq_sent = true;
+    }
+#endif
     /* Leave room for custody signals and retransmissions while the first hop
      * drains. Resume from the same input record on the next scheduler tick. */
     BPLib_Instance_t *instance = &BPNode_AppData.BplibInst;
@@ -986,6 +1059,31 @@ BPLib_Status_t BPNode_DemoWire(bool outgoing, void *data, size_t capacity, size_
                (unsigned long long)bundle->blocks.PrimaryBlock.Timestamp.CreateTime,
                (unsigned long long)bundle->blocks.PrimaryBlock.Timestamp.SequenceNumber, destination);
     }
+#ifdef BPNODE_PQ
+    if (pq_mode && !admin && status == BPLIB_SUCCESS &&
+        bundle->blocks.PayloadHeader.DataSize == PQ_SIZE)
+    {
+        uint8_t packet[PQ_SIZE];
+        status = BPLib_MEM_CopyOutFromOffset(bundle, bundle->blocks.PayloadHeader.DataOffsetStart,
+                                             PQ_SIZE, packet, sizeof(packet));
+        if (status == BPLIB_SUCCESS && !memcmp(packet, "BPK1", 4))
+        {
+            BPLib_EID_t src = eid(10, 1), dst = eid(50, 1);
+            if (!BPLib_EID_IsMatch(&bundle->blocks.PrimaryBlock.SrcEID, &src) ||
+                !BPLib_EID_IsMatch(&bundle->blocks.PrimaryBlock.DestEID, &dst) ||
+                memcmp(packet+8, session, 16) ||
+                (outgoing ? memcmp(packet, pq_packet, PQ_SIZE) : install_package(packet)))
+                status = BPLIB_CLA_IO_ERROR;
+            BPLib_MEM_BundleFree(&instance->pool, bundle);
+            return status;
+        }
+    }
+    if (pq_mode && !admin && !pq_ready)
+    {
+        BPLib_MEM_BundleFree(&instance->pool, bundle);
+        return BPLIB_CLA_IO_ERROR;
+    }
+#endif
     const char *plain_sink = getenv("BPNODE_DEMO_PLAIN_SINK");
     if (!outgoing && sink_node && status == BPLIB_SUCCESS && !admin &&
         plain_sink && !strcmp(plain_sink, "1") &&
