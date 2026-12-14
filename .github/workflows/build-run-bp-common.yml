@@ -18,12 +18,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: banderson777/bpsec-bplib-integration
-          ref: 2a1cc533ca4abf6e3ec4ac690d60f73ff76eac01
+          ref: 2ad0c20a6d2d1510037322da5a1b4fac5e13ba15
           submodules: recursive
           persist-credentials: false
       - name: Select the triggering BPNode and tested BPLib revisions
         env:
-          BPLIB_SHA: 92274e87cf1cec109afd3e73217426d09ef698f8
+          BPLIB_SHA: 2ff9db7e8cf5f70a33aae6745faeb71618d28c48
         run: |
           for component in bpnode bplib; do
             rev="$GITHUB_SHA"
