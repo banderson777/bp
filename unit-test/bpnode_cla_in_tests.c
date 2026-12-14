@@ -231,11 +231,16 @@ void Test_BPNode_ClaIn_Setup_EppNom(void)
     UtAssert_EQ(BPLib_Status_t, BPNode_ClaIn_Setup(ContactId), BPLIB_SUCCESS);
 }
 
+/** Reject an addressless contact, then reuse its initialized context with a valid listener. */
 void Test_BPNode_ClaIn_Setup_TcpNom(void)
 {
     uint32 ContactId = 0;
+    BPLib_CLA_ContactsSet_t *info = &BPNode_AppData.ConfigPtrs.ContactsConfigPtr->ContactSet[ContactId];
 
     BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.CLAType = BPLib_TCP_CLA;
+    info->ClaInAddr[0] = info->ClaOutAddr[0] = 0;
+    UtAssert_EQ(BPLib_Status_t, BPNode_ClaIn_Setup(ContactId), BPLIB_INVALID_CONFIG_ERR);
+    strcpy(info->ClaInAddr, "127.0.0.1");
 
     UtAssert_EQ(BPLib_Status_t, BPNode_ClaIn_Setup(ContactId), BPLIB_SUCCESS);
 }
@@ -582,8 +587,13 @@ void Test_BPNode_ClaIn_ProcessBundleInput_TcpNom(void)
     /* TCP case */
     ContactId = 0;
     BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.CLAType = BPLib_TCP_CLA;
-
+    /* No data is normal on a polling contact. An I/O failure is distinct
+     * and neither result may submit uninitialized bytes to ingress. */
+    UT_SetDefaultReturnValue(UT_KEY(BPLib_TCPCLA_TryReceive), BPLIB_TIMEOUT);
     UtAssert_UINT32_EQ(BPNode_ClaIn_ProcessBundleInput(ContactId, &BundleSize), BPLIB_TIMEOUT);
+    UT_SetDefaultReturnValue(UT_KEY(BPLib_TCPCLA_TryReceive), BPLIB_ERROR);
+    UtAssert_INT32_EQ(BPNode_ClaIn_ProcessBundleInput(ContactId, &BundleSize), BPLIB_ERROR);
+    UtAssert_STUB_COUNT(BPLib_CLA_Ingress, 0);
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 

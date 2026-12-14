@@ -229,10 +229,11 @@ CFE_Status_t BPA_TABLEP_SingleTableInit(const char* TableName, const char* Table
 BPLib_Status_t BPA_TABLEP_TableUpdate(uint8_t TableType, void** TblPtr)
 {
 #ifdef BPNODE_ENABLE_FIVE_NODE_DEMO
-    /* Startup lab tables remain fixed for the lifetime of this process. */
-    (void)TableType;
+    /* Startup lab tables remain fixed. Preserve the table API's rejection
+     * of unknown IDs even though the demo never requests a cFE refresh.
+     * BPLib_NC_ConfigType_t is contiguous from channel (0) to ADU proxy. */
     (void)TblPtr;
-    return BPLIB_SUCCESS;
+    return TableType <= BPLIB_ADU_PROXY ? BPLIB_SUCCESS : BPLIB_ERROR;
 #else
     BPLib_Status_t Status;
 

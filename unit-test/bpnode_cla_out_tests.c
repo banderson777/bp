@@ -30,27 +30,7 @@
 #include "bpnode_cla_out.h"
 #include "bpnode_test_utils.h"
 #include "bplib_tcp_cla.h"
-#ifdef BPNODE_ENABLE_FIVE_NODE_DEMO
-#include "bpnode_demo.h"
-
-/* Keep the CLA output runner independent of the demo and socket runtime. */
-BPLib_Status_t BPNode_DemoWire(bool outgoing, void *data, size_t capacity, size_t *size)
-{
-    (void)outgoing;
-    (void)data;
-    (void)capacity;
-    (void)size;
-    return UT_DEFAULT_IMPL(BPNode_DemoWire);
-}
-
-bool BPNode_DemoDropCcs(const void *data, size_t size)
-{
-    (void)data;
-    (void)size;
-    return UT_DEFAULT_IMPL(BPNode_DemoDropCcs);
-}
-#endif
-
+/** Inject the TCP send outcome without opening a socket or retaining the caller’s buffer. */
 BPLib_Status_t BPLib_TCPCLA_Send(BPLib_TCPCLA_t *Cla, const void *Bundle, size_t Size, uint32_t TimeoutMs)
 {
     (void)Cla;
@@ -383,6 +363,7 @@ void Test_BPNode_ClaOut_ProcessBundleOutput_TcpNom(void)
     UtAssert_STUB_COUNT(CFE_PSP_IODriver_Command, 0);
 }
 
+/** A failed TCP send must still complete its egress reservation exactly once. */
 void Test_BPNode_ClaOut_ProcessBundleOutput_TcpFailure(void)
 {
     size_t BundleSize = 10;

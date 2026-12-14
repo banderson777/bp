@@ -205,11 +205,16 @@ void Test_BPA_TABLEP_TableUpdate_InfoUpdated_Nominal(void)
         /* Run the function under test */
         Status = BPA_TABLEP_TableUpdate(ConfigType, NULL);
 
-        /* Verify that the function returns the expected status */
+#ifdef BPNODE_ENABLE_FIVE_NODE_DEMO
+        /* The lab pins the startup snapshot. Do not acquire a new pointer
+         * or report an update even when a cFE update is available. */
+        UtAssert_EQ(BPLib_Status_t, Status, BPLIB_SUCCESS);
+        UtAssert_STUB_COUNT(CFE_TBL_GetAddress, 0);
+#else
+        /* A flight configuration must propagate the cFE update. */
         UtAssert_EQ(BPLib_Status_t, Status, BPLIB_TBL_UPDATED);
-
-        /* Show that the translation function got the correct input */
         UtAssert_EQ(CFE_Status_t, Context_CFE_Status[ConfigType], CFE_TBL_INFO_UPDATED);
+#endif
     }
 }
 

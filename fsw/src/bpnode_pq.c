@@ -7,6 +7,7 @@
 #define SIGNED_BYTES (88 + 1088)
 #define PROPS "provider=fips,fips=yes"
 
+/** Read a provisioned, unencrypted PEM of the required type. The caller frees a non-null result. */
 static EVP_PKEY *load_key(const char *path, int private_key, const char *type)
 {
     FILE *f = fopen(path, "rb");
@@ -18,6 +19,7 @@ static EVP_PKEY *load_key(const char *path, int private_key, const char *type)
     return key;
 }
 
+/** Hash the DER SubjectPublicKeyInfo into 32 bytes. Return 1 on success, 0 on failure. */
 static int fingerprint(EVP_PKEY *key, unsigned char *out)
 {
     unsigned char *der = NULL;
@@ -27,6 +29,8 @@ static int fingerprint(EVP_PKEY *key, unsigned char *out)
     return ok;
 }
 
+/** Expand a 32-byte shared secret and transcript salt with a distinct key label.
+ * Return 1 only for exactly n bytes. The caller clears output on failure. */
 static int derive(const unsigned char *secret, const unsigned char *salt,
                   const char *label, unsigned char *out, size_t n)
 {
@@ -58,6 +62,7 @@ static int check_packet(EVP_PKEY *sign, EVP_PKEY *kem, const unsigned char *sess
     return ok;
 }
 
+/** Use the source key pair and peer public key without exposing a new package. */
 int BPNode_CheckSavedPackage(const unsigned char session[16], const unsigned char packet[PQ_SIZE])
 {
     EVP_PKEY *sign = load_key("sign.pem", 1, "ML-DSA-65");
@@ -68,6 +73,8 @@ int BPNode_CheckSavedPackage(const unsigned char session[16], const unsigned cha
     return ok ? 0 : -1;
 }
 
+/** Validate the signed header and ciphertext before sink decapsulation. Both roles
+ * bind the same 1176-byte transcript to the HKDF salt. Never transmit the keys. */
 int BPNode_Package(int source, const unsigned char session[16],
                    unsigned char packet[PQ_SIZE], unsigned char keys[96])
 {
