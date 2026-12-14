@@ -174,8 +174,8 @@ void BPNode_ClaOut_TaskMain(uint32 ContactId)
         }
 
         #ifdef BPNODE_INCLUDE_PERFORMANCE_DEBUGS
-        printf("Egressed %ld bits in %ld msec\n", BPNode_AppData.ClaOutData[ContactId].BitsEgressed, 
-                                  BPLib_TIME_GetMonotonicTime() - StartTime);
+        printf("Egressed %zu bits in %lld msec\n", BPNode_AppData.ClaOutData[ContactId].BitsEgressed,
+                                  (long long)(BPLib_TIME_GetMonotonicTime() - StartTime));
         #endif
 
 #ifdef BPLIB_LUNAR_TRACE
@@ -309,7 +309,7 @@ int32 BPNode_ClaOut_ProcessBundleOutput(uint32 ContId, size_t *MsgSize)
 BPLib_Status_t BPNode_ClaOut_Setup(uint32 ContactId)
 {
     BPLib_Status_t           Status;
-    BPLib_CLA_ContactsSet_t* ContactInfo;
+    const BPLib_CLA_ContactsSet_t *ContactInfo;
 
     #ifdef DEFAULT_UDP_CLA
     int32           PspStatus;

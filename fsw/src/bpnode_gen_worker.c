@@ -146,8 +146,8 @@ void BPNode_GenWorker_TaskMain(uint32 WorkerId)
         } while (BpStatus == BPLIB_SUCCESS && JobsRun < BPNODE_NUM_JOBS_PER_CYCLE);
 
         #ifdef BPNODE_INCLUDE_PERFORMANCE_DEBUGS
-        printf("Processed %ld jobs in %ld msec\n", JobsRun, 
-                                BPLib_TIME_GetMonotonicTime() - StartTime);
+        printf("Processed %zu jobs in %lld msec\n", JobsRun,
+                                (long long)(BPLib_TIME_GetMonotonicTime() - StartTime));
         #endif
     }
 

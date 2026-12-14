@@ -126,17 +126,10 @@ int32 BPNode_NotifWait(BPNode_Notif_t* Notif, uint32 OldCount, int32 TimeoutMs)
     while (Notif->Count == OldCount)
     {
         OsStatus = OS_CondVarTimedWait(Notif->CondVar, &AbsWaitTime);
-        if (OsStatus == OS_SUCCESS)
+        /* Recheck the count on every wake, including spurious wakes.
+         * Return the original OSAL status on timeout or any other error. */
+        if (OsStatus != OS_SUCCESS)
         {
-            /* Note: No break here incase there's a spurious wakeup */
-        }
-        else if (OsStatus == OS_ERROR_TIMEOUT)
-        {
-            break;
-        }
-        else
-        {
-            /* Case is separate in case event message needed */
             break;
         }
     }
@@ -157,17 +150,10 @@ int32 BPNode_NotifWaitExact(BPNode_Notif_t* Notif, uint32 ValueExpected, int32 T
     while (Notif->Count != ValueExpected)
     {
         OsStatus = OS_CondVarTimedWait(Notif->CondVar, &AbsWaitTime);
-        if (OsStatus == OS_SUCCESS)
+        /* Recheck the count on every wake, including spurious wakes.
+         * Return the original OSAL status on timeout or any other error. */
+        if (OsStatus != OS_SUCCESS)
         {
-            /* No break here since each child task should wake parent task up */
-        }
-        else if (OsStatus == OS_ERROR_TIMEOUT)
-        {
-            break;
-        }
-        else
-        {
-            /* Case is separate in case event message needed */
             break;
         }
     }

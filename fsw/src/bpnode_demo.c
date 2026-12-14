@@ -141,7 +141,7 @@ static uint8_t pq_packet[PQ_SIZE];
 
 /* The sender must reuse its encapsulation after a restart. The receiver
  * persists only the public package and re-verifies it on every reopen. */
-static int install_package(uint8_t *incoming)
+static int install_package(const uint8_t *incoming)
 {
     uint8_t state[PQ_SIZE + 96];
     uint8_t *keys = state + PQ_SIZE;
@@ -322,7 +322,7 @@ CFE_Status_t BPNode_DemoConfigure(void)
     if (!BPNode_DemoParseWindow(getenv("BPNODE_DEMO_SOURCE_CUSTODY_WINDOW"),
                                 node >= (lunar ? 6u : 3u), &custody_window))
     {
-        fprintf(stderr, "Invalid BPNODE_DEMO_SOURCE_CUSTODY_WINDOW (expected 0..%lu or max)\n", ULONG_MAX);
+        fprintf(stderr, "Invalid BPNODE_DEMO_SOURCE_CUSTODY_WINDOW (expected 0..%lu or max)\n", (unsigned long)ULONG_MAX);
         return CFE_ES_BAD_ARGUMENT;
     }
     printf("DEMO node=%u source_custody_window=%lu\n", node, custody_window);
@@ -451,7 +451,7 @@ CFE_Status_t BPNode_DemoConfigure(void)
     if (!budget && !lunar && !getenv("BPNODE_DEMO_FEED_DELAY_MS")) budget = "32";
     if (!BPNode_DemoParseBatch(budget, &feed_batch))
     {
-        fprintf(stderr, "Invalid BPNODE_DEMO_FEED_BATCH (expected 1..%u)\n", UINT_MAX);
+        fprintf(stderr, "Invalid BPNODE_DEMO_FEED_BATCH (expected 1..%u)\n", (unsigned int)UINT_MAX);
         return CFE_ES_BAD_ARGUMENT;
     }
     printf("DEMO node=%u feed_batch=%u\n", node, feed_batch);
@@ -823,13 +823,15 @@ static int archive_video(uint32_t file_number, uint32_t first_segment, uint32_t 
     snprintf(temporary, sizeof(temporary), "%s.tmp", output);
 
     FILE *archive = fopen(output, "rb");
-    bool published = archive != NULL;
-    if (!published)
+    bool published = true;
+    if (archive == NULL)
     {
+        /* Only a missing final file permits creation of a new archive. */
         if (errno != ENOENT) return -1;
+        published = false;
         archive = fopen(temporary, "wb");
+        if (archive == NULL) return -1;
     }
-    if (!archive) return -1;
 
     int result = 0;
     for (uint32_t index = 0; index < count && !result; ++index)
@@ -1117,7 +1119,7 @@ BPLib_Status_t BPNode_DemoWire(bool outgoing, void *data, size_t capacity, size_
             BPLib_MEM_BundleFree(&instance->pool, bundle);
             return BPLIB_CLA_IO_ERROR;
         }
-        BPLib_CanBlockHeader_t *payload = &bundle->blocks.PayloadHeader;
+        const BPLib_CanBlockHeader_t *payload = &bundle->blocks.PayloadHeader;
         /* The encrypted payload has no CRC. Flip only ciphertext to exercise GCM rejection. */
         if (!payload->DataSize || payload->DataOffsetStart >= length || payload->CrcType != BPLib_CRC_Type_None)
         {

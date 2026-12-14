@@ -204,8 +204,8 @@ void BPNode_ClaIn_TaskMain(uint32 ContactId)
         }
 
         #ifdef BPNODE_INCLUDE_PERFORMANCE_DEBUGS
-        printf("Ingressed %ld bits in %ld msec\n", BPNode_AppData.ClaInData[ContactId].BitsIngressed, 
-                                      BPLib_TIME_GetMonotonicTime() - StartTime);
+        printf("Ingressed %zu bits in %lld msec\n", BPNode_AppData.ClaInData[ContactId].BitsIngressed,
+                                      (long long)(BPLib_TIME_GetMonotonicTime() - StartTime));
         #endif
 
 #ifdef BPLIB_LUNAR_TRACE
@@ -379,10 +379,11 @@ int32 BPNode_ClaIn_ProcessBundleInput(uint32 ContId, size_t *BundleSize)
                     BpStatus = BPNode_VideoSink_Write(&BPNode_AppData.BplibInst,
                                                       BPNode_AppData.ClaInData[ContId].PSP_Buffer,
                                                       ReceivedSize);
+                    if (BpStatus != BPLIB_SUCCESS)
+                    {
+                        break; /* Do not admit a bundle rejected by the video sink. */
+                    }
 #endif
-                }
-                if (BpStatus == BPLIB_SUCCESS)
-                {
                     BpStatus = BPLib_CLA_Ingress(&BPNode_AppData.BplibInst, ContId,
                                                 BPNode_AppData.ClaInData[ContId].PSP_Buffer,
                                                 ReceivedSize, 0);
@@ -468,7 +469,7 @@ BPLib_Status_t BPNode_ClaIn_Setup(uint32 ContactId)
             break;
         case BPLib_TCP_CLA:
             {
-                BPLib_CLA_ContactsSet_t *TcpInfo = ContactInfo;
+                const BPLib_CLA_ContactsSet_t *TcpInfo = ContactInfo;
                 BPLib_TCPCLA_t *TcpCla = &BPNode_AppData.ClaInData[ContactId].TcpCla;
                 /* The task/context outlives contact teardown. Reuse its lock so
                  * a task finishing an old cycle never touches a destroyed lock. */
