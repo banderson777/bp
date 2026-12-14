@@ -400,8 +400,8 @@ int32 BPNode_ClaIn_ProcessBundleInput(uint32 ContId, size_t *BundleSize)
 /** Prepare the configured per-contact ingress transport and return its setup status to BPLib. */
 BPLib_Status_t BPNode_ClaIn_Setup(uint32 ContactId)
 {
-    BPLib_Status_t           Status;
-    BPLib_CLA_ContactsSet_t* ContactInfo;
+    BPLib_Status_t                 Status;
+    const BPLib_CLA_ContactsSet_t *ContactInfo;
 
     #ifdef DEFAULT_UDP_CLA
     int32           PspStatus;
@@ -469,7 +469,6 @@ BPLib_Status_t BPNode_ClaIn_Setup(uint32 ContactId)
             break;
         case BPLib_TCP_CLA:
             {
-                const BPLib_CLA_ContactsSet_t *TcpInfo = ContactInfo;
                 BPLib_TCPCLA_t *TcpCla = &BPNode_AppData.ClaInData[ContactId].TcpCla;
                 /* The task/context outlives contact teardown. Reuse its lock so
                  * a task finishing an old cycle never touches a destroyed lock. */
@@ -493,8 +492,8 @@ BPLib_Status_t BPNode_ClaIn_Setup(uint32 ContactId)
                 if (Status == BPLIB_SUCCESS) TcpCla->BeforeAcknowledge = BPNode_DemoCommitReport;
 #endif
                 BPNode_AppData.ClaInData[ContactId].TcpInitialized = (Status == BPLIB_SUCCESS);
-                if (Status == BPLIB_SUCCESS && TcpInfo->ClaOutAddr[0] == '\0' &&
-                    TcpInfo->ClaInAddr[0] == '\0')
+                if (Status == BPLIB_SUCCESS && ContactInfo->ClaOutAddr[0] == '\0' &&
+                    ContactInfo->ClaInAddr[0] == '\0')
                     Status = BPLIB_INVALID_CONFIG_ERR;
             }
             break;

@@ -120,3 +120,10 @@ with BPNODE_DEMO_BIB_KEY_FILE for integrity alone. The historical lunar
 and BPK1 fixtures require explicit experimental-combined selection.
 A stray integrity key is an error in bcb mode. See the integration
 standards-profiles.md matrix for the RFC 9172 §3.9 restriction and tests.
+
+## Read-only ingress setup
+
+UDP and TCP ingress setup read the same contact configuration through a
+pointer to const. Only the runtime transport state is mutable here. This
+removes a redundant TCP alias and resolves the Cppcheck 2.19 strict analysis
+finding without changing the configured addresses, ports or contact lifetime.
