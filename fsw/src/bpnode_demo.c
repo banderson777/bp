@@ -165,7 +165,7 @@ static int install_package(const uint8_t *incoming)
         if (BPNode_Package(0, session, state, keys) ||
             (incoming && write_file("pq.package", state, PQ_SIZE, "."))) goto done;
     }
-    if (BPLib_BSL_SecurityInitForAllocator(keys, keys+32, 0)) goto done;
+    if (BPLib_BSL_SecurityInitExperimental(keys, keys+32)) goto done;
     memcpy(pq_packet, state, PQ_SIZE);
     pq_ready = true;
     printf("BPK1 node=%u installed ML-KEM-768 ML-DSA-65\n", node);
@@ -262,6 +262,17 @@ static int recover_custody(void)
         for (unsigned i = 0; i < 8; ++i) sequence_id = (sequence_id << 8) | encoded[i];
     }
     else if (errno != ENOENT) return -1;
+    /* Select the historical CCS codec for one packed ipn:N.0 peer only.
+     * This is wire compatibility, not peer authentication. */
+    const char *legacy = getenv("BPNODE_DEMO_LEGACY_CCS_PEER");
+    instance->Ct.LegacyCcsPeer = 0;
+    if (legacy)
+    {
+        if (!*legacy || strspn(legacy, "0123456789") != strlen(legacy)) return -1;
+        errno = 0;
+        instance->Ct.LegacyCcsPeer = strtoull(legacy, NULL, 10);
+        if (errno || !instance->Ct.LegacyCcsPeer) return -1;
+    }
     instance->Ct.AllocateSequenceId = allocate_sequence;
     sqlite3_stmt *query = NULL;
     if (sqlite3_prepare_v2(instance->BundleStorage.db,
@@ -354,6 +365,16 @@ CFE_Status_t BPNode_DemoConfigure(void)
     }
     snprintf(node_eid, sizeof(node_eid), "ipn:%u.0", identity);
     const char *integrity_path = getenv("BPNODE_DEMO_BIB_KEY_FILE");
+    /* RFC 9172 §3.9. Select before reading keys. Never substitute one
+     * service when a mission requests a different combination. */
+    const char *security = getenv("BPNODE_DEMO_SECURITY_PROFILE");
+    bool bib_only = security && !strcmp(security, "bib");
+    bool combined = security && !strcmp(security, "experimental-combined");
+    if ((security && !combined && !bib_only && strcmp(security, "bcb")) ||
+        (getenv("BPNODE_DEMO_PQ") && !combined) ||
+        ((source_node || sink_node) && !getenv("BPNODE_DEMO_PQ") &&
+         ((integrity_path != NULL) != (bib_only || combined) || (lunar && !combined))))
+        return CFE_ES_BAD_ARGUMENT;
     size_t length;
     if (read_file("session", session, sizeof(session), &length) || length != sizeof(session)) return CFE_ES_BAD_ARGUMENT;
     if (getenv("BPNODE_DEMO_PQ"))
@@ -371,7 +392,7 @@ CFE_Status_t BPNode_DemoConfigure(void)
     else if (source_node || sink_node)
     {
         uint8_t key[32];
-        if (read_file("video.key", key, sizeof(key), &length) || length != sizeof(key)) return CFE_ES_BAD_ARGUMENT;
+        if (!bib_only && (read_file("video.key", key, sizeof(key), &length) || length != sizeof(key))) return CFE_ES_BAD_ARGUMENT;
         uint8_t integrity_key[64] = {0};
         int status = 0;
         if (integrity_path && (read_file(integrity_path, integrity_key, sizeof(integrity_key), &length) ||
@@ -381,8 +402,8 @@ CFE_Status_t BPNode_DemoConfigure(void)
                                                      source_node ? node : node - 6);
         else if (!status && lunar) status = BPLib_BSL_SecurityInitLunar(key, integrity_path ? integrity_key : NULL,
                                                                source_node ? identity : 0);
-        else if (!status) status = BPLib_BSL_SecurityInitForAllocator(key, integrity_path ? integrity_key : NULL,
-                                                         (uint32_t)(protected_destination_node >> 32));
+        else if (!status) status = BPLib_BSL_SecurityInitProfile(bib_only ? NULL : key, integrity_path ? integrity_key : NULL,
+                                                         (uint32_t)(protected_destination_node >> 32), combined);
         memset(integrity_key, 0, sizeof(integrity_key));
         memset(key, 0, sizeof(key));
         if (status) return CFE_ES_BAD_ARGUMENT;
@@ -408,7 +429,7 @@ CFE_Status_t BPNode_DemoConfigure(void)
         channel->ReportToEID = eid(50, 0);
     }
     channel->CustodyTransferBlkConfig.IncludeBlock = true;
-    if (source_node && integrity_path)
+    if (source_node && combined)
     {
         /* Originate Age, CTEB, BIB and two BCBs. Leave room for a
          * transit station to add its own Previous Node block. */

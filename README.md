@@ -19,7 +19,7 @@ either as Python scrips on the command line or in OpenC3 COSMOS using the provid
 Configure the native cFS architecture build with both
 `-DBPNODE_ENABLE_FIVE_NODE_DEMO=ON` and `-DBPNODE_PQ=ON`.
 Rebuild and stage the BPNode module in the private mission. The ordinary pre-shared key profile remains the default.
-Set `BPNODE_DEMO_PQ=1` for BPK1. Unset the variable to disable it.
+Set `BPNODE_DEMO_PQ=1` and `BPNODE_DEMO_SECURITY_PROFILE=experimental-combined` for BPK1. Unset the variable to disable it.
 Even a value of `0` selects the experimental profile. Use OpenSSL 3.5
 with ML-KEM-768 and ML-DSA-65 available.
 

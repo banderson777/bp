@@ -108,3 +108,15 @@ The file feeder also accepts `BPNODE_DEMO_FEED_BATCH` from 1 through
 early when the next file is absent, the custody allowance is exhausted or
 native ingress refuses the file. A refused file remains at the head of the
 input for the next tick.
+
+## Strict custody and endpoint policy
+
+Rebuild with the matching BPLib and integration headers. Before workers
+start, bpnode_demo.c configures one optional old ipn:N.0 peer through
+BPNODE_DEMO_LEGACY_CCS_PEER=N. Zero and malformed values are startup
+errors. Omit it to require CCSDS 734.6-O-1 type-13 collections.
+BPNODE_DEMO_SECURITY_PROFILE defaults to bcb (AES-256-GCM). Select bib
+with BPNODE_DEMO_BIB_KEY_FILE for integrity alone. The historical lunar
+and BPK1 fixtures require explicit experimental-combined selection.
+A stray integrity key is an error in bcb mode. See the integration
+standards-profiles.md matrix for the RFC 9172 §3.9 restriction and tests.
