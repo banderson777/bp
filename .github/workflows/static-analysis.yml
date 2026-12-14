@@ -3,15 +3,33 @@ name: Static Analysis
 on:
   workflow_dispatch:
   pull_request:
-  schedule:
-    # 9:37 PM UTC every Sunday
-    # Running on a schedule helps catch any new issues that
-    # may appear as the upstream cFS is updated
-    - cron:  '37 21 * * 0'
+
+permissions:
+  contents: read
 
 jobs:
   static-analysis:
-    name: Static Analysis
-    uses: nasa/cFS/.github/workflows/static-analysis.yml@main
-    with:
-      strict-dir-list: -Ifsw/mission_inc -Ifsw/platform_inc fsw/src
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install cppcheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cppcheck
+          cppcheck --version
+      # Preserve the two cFS checks without a dependency on the removed
+      # static-analysis.yml workflow or a mutable container tag.
+      - name: General analysis
+        run: cppcheck --quiet --force --inline-suppr --error-exitcode=1 .
+      - name: Strict BPNode analysis
+        if: success() || failure()
+        run: |
+          cppcheck --quiet --force --inline-suppr --std=c99 --language=c \
+            --enable=warning,performance,portability,style --suppress=variableScope \
+            --inconclusive --error-exitcode=1 -Ifsw/inc fsw/src
