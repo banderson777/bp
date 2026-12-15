@@ -493,6 +493,16 @@ CFE_Status_t BPNode_DemoConfigure(void)
         if (*end || parsed < 1024 || parsed > (four_mocs ? 65526u : lunar ? 65529u : 65530u)) return CFE_ES_BAD_ARGUMENT;
         base = (unsigned)parsed;
     }
+    /* LTP is an explicit selection. Never silently run the TCP lab instead. */
+    if (getenv("BPNODE_DEMO_LTP"))
+    {
+#ifndef BPNODE_ENABLE_LTP
+        return CFE_ES_BAD_ARGUMENT;
+#else
+        if (lunar || base > 65520 || strcmp(getenv("BPNODE_DEMO_LTP"), "1")) return CFE_ES_BAD_ARGUMENT;
+        printf("DEMO LTP/UDP enabled on all active contacts\n");
+#endif
+    }
     for (unsigned contact = 0; contact < (lunar ? BPLIB_MAX_NUM_CONTACTS : 2); ++contact)
     {
         BPLib_CLA_ContactsSet_t *entry = &config->ContactsConfigPtr->ContactSet[contact];
@@ -547,6 +557,18 @@ CFE_Status_t BPNode_DemoConfigure(void)
             if (plain_destination_node != 50)
                 entry->DestEIDs[1] = pattern(plain_destination_node, plain_destination_node, 1, 1);
         }
+#ifdef BPNODE_ENABLE_LTP
+        /* Each link uses separate UDP ports for data and returning BP custody
+         * signals. LTP report/ACK traffic goes to the sending socket itself. */
+        if (getenv("BPNODE_DEMO_LTP") && contact < contact_count)
+        {
+            entry->CLAType = BPLib_LTP_CLA;
+            strcpy(entry->ClaInAddr, "127.0.0.1");
+            strcpy(entry->ClaOutAddr, "127.0.0.1");
+            if (entry->ClaInPort) entry->ClaOutPort = entry->ClaInPort + 10;
+            else entry->ClaInPort = entry->ClaOutPort + 10;
+        }
+#endif
     }
     printf("DEMO node=%u eid=%s configured; payload key=%s\n", node, node_eid,
            (source_node || sink_node) ? "loaded" : "absent");
@@ -592,7 +614,8 @@ static void link_loop(unsigned contact)
             /* A busy contact must not delay the next scheduler wakeup for
              * the other contact or storage workers. Check it on the next tick. */
             BPLib_TCPCLA_t *cla = &BPNode_AppData.ClaInData[contact].TcpCla;
-            if (pthread_mutex_trylock(&cla->IoLock) == 0)
+            if (instance->ContCtxt[contact].Config.CLAType == BPLib_TCP_CLA &&
+                pthread_mutex_trylock(&cla->IoLock) == 0)
             {
                 bool closed = cla->SocketFd == BPLIB_INVALID_SOCKET;
                 pthread_mutex_unlock(&cla->IoLock);

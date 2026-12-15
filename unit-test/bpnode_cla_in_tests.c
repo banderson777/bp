@@ -219,7 +219,7 @@ void Test_BPNode_ClaIn_Setup_LtpNom(void)
 
     BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.CLAType = BPLib_LTP_CLA;
 
-    UtAssert_EQ(BPLib_Status_t, BPNode_ClaIn_Setup(ContactId), BPLIB_SUCCESS);
+    UtAssert_EQ(BPLib_Status_t, BPNode_ClaIn_Setup(ContactId), BPLIB_CLA_IO_ERROR);
 }
 
 void Test_BPNode_ClaIn_Setup_EppNom(void)
@@ -772,7 +772,7 @@ void Test_BPNode_ClaIn_Start_LtpNom(void)
 
     BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.CLAType = BPLib_LTP_CLA;
 
-    UtAssert_EQ(BPLib_Status_t, BPNode_ClaIn_Start(ContactId), BPLIB_SUCCESS);
+    UtAssert_EQ(BPLib_Status_t, BPNode_ClaIn_Start(ContactId), BPLIB_CLA_IO_ERROR);
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 

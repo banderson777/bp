@@ -127,3 +127,14 @@ UDP and TCP ingress setup read the same contact configuration through a
 pointer to const. Only the runtime transport state is mutable here. This
 removes a redundant TCP alias and resolves the Cppcheck 2.19 strict analysis
 finding without changing the configured addresses, ports or contact lifetime.
+
+## Optional LTP/UDP contact
+
+The integration workspace supplies the Linux LTP/UDP wire implementation
+alongside the TCP CLA. BPNode builds the LTP adapter only with
+`BPNODE_ENABLE_LTP=ON`. The previously empty LTP switch cases could
+complete an outbound ticket without sending any bytes. Disabled builds
+now reject setup, start and egress for LTP. Enabled builds bind a UDP
+induct per contact and check the full report before egress completion.
+The existing BP custody policy remains in BPLib. See the integration
+repository's `docs/ltp.md` for the profile, environment and regression steps.

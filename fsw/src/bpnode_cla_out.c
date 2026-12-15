@@ -30,6 +30,9 @@
 
 #include "bplib_lab_trace.h"
 #include "bpnode_app.h"
+#ifdef BPNODE_ENABLE_LTP
+#include "bpnode_ltp.h"
+#endif
 #ifdef BPNODE_ENABLE_FIVE_NODE_DEMO
 #include "bpnode_demo.h"
 #endif
@@ -265,10 +268,17 @@ int32 BPNode_ClaOut_ProcessBundleOutput(uint32 ContId, size_t *MsgSize)
                 CFE_SB_TransmitMsg(CFE_MSG_PTR(BPNode_AppData.ClaOutData[ContId].OutBuffer.TelemetryHeader), true);
 
                 break;
-            case BPLib_LTP_CLA:
-                break;
             case BPLib_EPP_CLA:
                 break;
+            case BPLib_LTP_CLA:
+#ifndef BPNODE_ENABLE_LTP
+                /* Never complete an egress ticket for a transport absent from this build. */
+                Status = BPLIB_CLA_IO_ERROR;
+                break;
+#else
+                /* Share the demo wire transforms with TCP before dispatch. */
+                /* fall through */
+#endif
             case BPLib_TCP_CLA:
 #ifdef BPNODE_ENABLE_FIVE_NODE_DEMO
                 Status = BPNode_DemoWire(true, BPNode_AppData.ClaOutData[ContId].OutBuffer.Payload,
@@ -277,6 +287,13 @@ int32 BPNode_ClaOut_ProcessBundleOutput(uint32 ContId, size_t *MsgSize)
                 if (BPNode_DemoDropCcs(BPNode_AppData.ClaOutData[ContId].OutBuffer.Payload, *MsgSize))
                 {
                     Status = BPLIB_SUCCESS;
+                    break;
+                }
+#endif
+#ifdef BPNODE_ENABLE_LTP
+                if (BPNode_AppData.BplibInst.ContCtxt[ContId].Config.CLAType == BPLib_LTP_CLA)
+                {
+                    Status = BPNode_LtpSend(ContId, BPNode_AppData.ClaOutData[ContId].OutBuffer.Payload, *MsgSize);
                     break;
                 }
 #endif

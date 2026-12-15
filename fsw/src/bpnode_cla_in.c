@@ -29,6 +29,9 @@
 */
 #include "bplib_lab_trace.h"
 #include "bpnode_app.h"
+#ifdef BPNODE_ENABLE_LTP
+#include "bpnode_ltp.h"
+#endif
 #ifdef BPNODE_ENABLE_FIVE_NODE_DEMO
 #include "bpnode_demo.h"
 #endif
@@ -352,6 +355,9 @@ int32 BPNode_ClaIn_ProcessBundleInput(uint32 ContId, size_t *BundleSize)
 
             break;
         case BPLib_LTP_CLA:
+#ifdef BPNODE_ENABLE_LTP
+            BpStatus = BPNode_LtpReceive(ContId, BundleSize);
+#endif
             break;
         case BPLib_EPP_CLA:
             break;
@@ -464,6 +470,9 @@ BPLib_Status_t BPNode_ClaIn_Setup(uint32 ContactId)
         case BPLib_SB_CLA:
             break;
         case BPLib_LTP_CLA:
+#ifndef BPNODE_ENABLE_LTP
+            Status = BPLIB_CLA_IO_ERROR;
+#endif
             break;
         case BPLib_EPP_CLA:
             break;
@@ -552,6 +561,11 @@ BPLib_Status_t BPNode_ClaIn_Start(uint32 ContactId)
 
             break;
         case BPLib_LTP_CLA:
+#ifdef BPNODE_ENABLE_LTP
+            Status = BPNode_LtpStart(ContactId);
+#else
+            Status = BPLIB_CLA_IO_ERROR;
+#endif
             break;
         case BPLib_EPP_CLA:
             break;
@@ -653,6 +667,9 @@ BPLib_Status_t BPNode_ClaIn_Stop(uint32 ContactId)
             break;
             
         case BPLib_LTP_CLA:
+#ifdef BPNODE_ENABLE_LTP
+            BPNode_LtpStop(ContactId);
+#endif
             break;
 
         case BPLib_EPP_CLA:
@@ -674,6 +691,9 @@ BPLib_Status_t BPNode_ClaIn_Stop(uint32 ContactId)
 /** Release ingress resources associated with this contact after it stops. */
 void BPNode_ClaIn_Teardown(uint32 ContactId)
 {
+#ifdef BPNODE_ENABLE_LTP
+    if (ContactId < BPLIB_MAX_NUM_CONTACTS) BPNode_LtpStop(ContactId);
+#endif
     if (ContactId < BPLIB_MAX_NUM_CONTACTS &&
         BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.CLAType == BPLib_TCP_CLA)
     {

@@ -47,6 +47,12 @@ target_sources(bpnode PRIVATE
   ../integration/bplib_tcp_cla.c
   ../integration/bplib_tcp_cla_bplib.c)
 
+option(BPNODE_ENABLE_LTP "Include the Linux LTP/UDP convergence layer" OFF)
+if(BPNODE_ENABLE_LTP)
+  target_sources(bpnode PRIVATE fsw/src/bpnode_ltp.c ../integration/bplib_ltp_cla.c)
+  target_compile_definitions(bpnode PRIVATE BPNODE_ENABLE_LTP)
+endif()
+
 target_include_directories(bpnode PUBLIC fsw/inc)
 target_include_directories(bpnode PUBLIC fsw/fwp)
 target_include_directories(bpnode PUBLIC fsw/src)
