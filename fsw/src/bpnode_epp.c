@@ -39,6 +39,13 @@ void BPNode_EppStop(uint32 id)
 
 BPLib_Status_t BPNode_EppSend(uint32 id, const void *wire, size_t size)
 {
+#ifdef BPNODE_ENABLE_FIVE_NODE_DEMO
+    uint8_t signed_wire[BP_EPP_LINK_MAX];
+    size_t length;
+    BPLib_Status_t status = BPNode_DemoEppPolicy(id, true, wire, size, signed_wire, sizeof(signed_wire), &length);
+    if (status != BPLIB_SUCCESS) return status;
+    if (length) { wire = signed_wire; size = length; }
+#endif
     pthread_mutex_lock(&lock);
     int result = BP_EppSend(links[id], wire, size);
     pthread_mutex_unlock(&lock);
@@ -57,6 +64,10 @@ BPLib_Status_t BPNode_EppReceive(uint32 id, size_t *size)
     *size = (size_t)n;
     BPLib_Status_t status = BPLIB_SUCCESS;
 #ifdef BPNODE_ENABLE_FIVE_NODE_DEMO
+    size_t length;
+    status = BPNode_DemoEppPolicy(id, false, wire, *size, wire, capacity, &length);
+    if (status != BPLIB_SUCCESS) return status;
+    if (length) *size = length;
     status = BPNode_DemoCommitReport(wire, *size);
     if (status == BPLIB_SUCCESS) status = BPNode_DemoWire(false, wire, capacity, size);
 #endif

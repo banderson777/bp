@@ -28,6 +28,9 @@
 #include <time.h>
 
 static unsigned node, identity, contact_count;
+#ifdef BPNODE_ENABLE_EPP
+static bool signed_epp;
+#endif
 static bool lunar, four_mocs, source_node, sink_node, measure_load;
 /* Indices are native process numbers; addresses are BP node numbers. Each
  * row lists duplex neighbors. The lower-numbered process opens the contact. */
@@ -377,7 +380,36 @@ CFE_Status_t BPNode_DemoConfigure(void)
         return CFE_ES_BAD_ARGUMENT;
     size_t length;
     if (read_file("session", session, sizeof(session), &length) || length != sizeof(session)) return CFE_ES_BAD_ARGUMENT;
-    if (getenv("BPNODE_DEMO_PQ"))
+    /* Configure authenticated return traffic separately from payload
+     * BPSec. Supplying even one hop key requests this profile. */
+    const char *up = getenv("BPNODE_DEMO_EPP_UPSTREAM_BIB_KEY_FILE");
+    const char *down = getenv("BPNODE_DEMO_EPP_DOWNSTREAM_BIB_KEY_FILE");
+    if (up || down)
+    {
+#ifndef BPNODE_ENABLE_EPP
+        return CFE_ES_BAD_ARGUMENT;
+#else
+        if (!getenv("BPNODE_DEMO_EPP") || lunar || combined || bib_only || integrity_path ||
+            getenv("BPNODE_DEMO_LTP") || getenv("BPNODE_DEMO_PQ") ||
+            getenv("BPNODE_DEMO_PLAIN_SINK") || getenv("BPNODE_DEMO_OMIT_BCB") ||
+            getenv("BPNODE_DEMO_LEGACY_CCS_PEER") || protected_destination_node != 50)
+            return CFE_ES_BAD_ARGUMENT;
+        uint8_t payload[32], previous[64], next[64];
+        bool endpoint = source_node || sink_node;
+        int failed = (endpoint && (read_file("video.key", payload, 32, &length) || length != 32)) ||
+            (up && (read_file(up, previous, 64, &length) || length != 64)) ||
+            (down && (read_file(down, next, 64, &length) || length != 64)) ||
+            BPLib_BSL_EppInit(identity, endpoint ? payload : NULL,
+                              up ? previous : NULL, down ? next : NULL);
+        explicit_bzero(payload, sizeof(payload));
+        explicit_bzero(previous, sizeof(previous));
+        explicit_bzero(next, sizeof(next));
+        if (failed) return CFE_ES_BAD_ARGUMENT;
+        signed_epp = true;
+        printf("DEMO EPP authenticated custody enabled at node=%u\n", node);
+#endif
+    }
+    else if (getenv("BPNODE_DEMO_PQ"))
     {
 #ifndef BPNODE_PQ
         return CFE_ES_BAD_ARGUMENT;
@@ -987,6 +1019,44 @@ static int deliver(const uint8_t *data, size_t length)
     else if (errno != ENOENT || write_file(path, data, length, "receipts")) return -1;
     return persist_segment(seg, count, segments, previous, sizeof(previous), false);
 }
+
+#ifdef BPNODE_ENABLE_EPP
+/** Pin direction to the managed contact before inspecting any bytes.
+ * Never allow an unsigned CCS to reach BPLib through the upstream
+ * data socket. Only the local source and MOC process payload security. */
+BPLib_Status_t BPNode_DemoEppPolicy(uint32 id, bool outgoing, const void *wire, size_t size,
+                                   void *output, size_t capacity, size_t *length)
+{
+    *length = 0;
+    if (!signed_epp) return BPLIB_SUCCESS;
+    if (id >= contact_count) return BPLIB_CLA_IO_ERROR;
+    bool upstream = node > 1 && id == 0;
+    if (outgoing == upstream)
+    {
+        if (BPLib_BSL_EppCcs(outgoing, wire, size, output, capacity, length))
+        {
+            fprintf(stderr, "DEMO EPP rejected %s CCS at node=%u\n", outgoing ? "outbound" : "inbound", node);
+            return BPLIB_CLA_IO_ERROR;
+        }
+        printf("DEMO EPP %s CCS at node=%u\n", outgoing ? "signed" : "verified", node);
+        return BPLIB_SUCCESS;
+    }
+    /* Decode the primary with the same parser used by normal ingress.
+     * Reject administrative records and traffic for a different pair. */
+    BPLib_Instance_t *inst = &BPNode_AppData.BplibInst;
+    BPLib_Bundle_t *bundle = BPLib_MEM_BundleAlloc(&inst->pool, (void *)wire, size);
+    if (!bundle) return BPLIB_NO_STOR_ERR;
+    BPLib_Status_t result = BPLib_CBOR_DecodeBundle(inst, (void *)wire, size, bundle);
+    BPLib_EID_t src = eid(10, 1), dst = eid(50, 1);
+    if (result == BPLIB_SUCCESS &&
+        ((bundle->blocks.PrimaryBlock.BundleProcFlags & BPLIB_BUNDLE_PROC_ADMIN_RECORD_FLAG) ||
+         !BPLib_EID_IsMatch(&bundle->blocks.PrimaryBlock.SrcEID, &src) ||
+         !BPLib_EID_IsMatch(&bundle->blocks.PrimaryBlock.DestEID, &dst)))
+        result = BPLIB_CLA_IO_ERROR;
+    BPLib_MEM_BundleFree(&inst->pool, bundle);
+    return result;
+}
+#endif
 
 /** Run the same pinned-key BIB verifier as the Rust receiver, before archive
  * publication. An anonymous input file avoids pipe deadlock in the cFE task. */

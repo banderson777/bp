@@ -149,3 +149,17 @@ and egress. When LTP is also compiled, `BPNODE_LTP_EPP_0=1` selects
 an EPI 1 packet for every LTP segment on contact zero, including reports
 and acknowledgments. The integration repository's `docs/epp.md` describes
 the deployment limits, mission selection and regression tests.
+
+### Protected direct EPP in the linear mission
+
+The optional five-node demo applies the EPP contact direction before BP
+ingress. `fsw/src/bpnode_epp.c` invokes `BPNode_DemoEppPolicy` in
+`fsw/src/bpnode_demo.c` to sign upstream or verify downstream type-13
+custody signals with the integration BSL bridge. Data takes the existing
+endpoint BCB path. This prevents accepting an unsigned release on the
+data channel. Compile both projects with `BPNODE_ENABLE_EPP=ON` and set
+`BPNODE_DEMO_EPP=1`. Configure `BPNODE_DEMO_EPP_UPSTREAM_BIB_KEY_FILE`
+and `BPNODE_DEMO_EPP_DOWNSTREAM_BIB_KEY_FILE` for the neighbors present,
+using distinct 64-byte raw keys per hop. Omitting both leaves signed
+custody disabled. See `docs/epp-interop.md` in the C integration project
+for key placement, compatibility limits and tests (profile EPP2).

@@ -11,5 +11,10 @@ void BPNode_DemoTick(void);
 const char *BPNode_DemoNodeEid(void);
 BPLib_Status_t BPNode_DemoWire(bool outgoing, void *data, size_t capacity, size_t *size);
 BPLib_Status_t BPNode_DemoCommitReport(void *data, size_t size);
+#ifdef BPNODE_ENABLE_EPP
+/** Apply the configured hop policy. A zero output length retains the data wire. */
+BPLib_Status_t BPNode_DemoEppPolicy(uint32 id, bool outgoing, const void *wire, size_t size,
+                                   void *output, size_t capacity, size_t *length);
+#endif
 bool BPNode_DemoDropCcs(const void *data, size_t size);
 #endif
