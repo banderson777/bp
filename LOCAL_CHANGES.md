@@ -138,3 +138,14 @@ now reject setup, start and egress for LTP. Enabled builds bind a UDP
 induct per contact and check the full report before egress completion.
 The existing BP custody policy remains in BPLib. See the integration
 repository's `docs/ltp.md` for the profile, environment and regression steps.
+
+## Optional Encapsulation Packet Protocol
+
+Set `BPNODE_ENABLE_EPP=ON` to build the direct `BPLib_EPP_CLA` contact
+and the host packet channel supplied by the integration repository.
+The contact owns one socket for both directions. A successful write
+only confirms local submission. Disabled EPP contacts must fail setup
+and egress. When LTP is also compiled, `BPNODE_LTP_EPP_0=1` selects
+an EPI 1 packet for every LTP segment on contact zero, including reports
+and acknowledgments. The integration repository's `docs/epp.md` describes
+the deployment limits, mission selection and regression tests.

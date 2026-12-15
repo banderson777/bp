@@ -22,6 +22,9 @@ static struct
     BP_LtpRx *rx;
     uint64_t generation;
     uint64_t engine;
+#ifdef BPNODE_ENABLE_EPP
+    int epp;
+#endif
 } contacts[BPLIB_MAX_NUM_CONTACTS];
 
 /** Parse a positive decimal engine number without accepting signs or trailing junk. */
@@ -57,10 +60,26 @@ BPLib_Status_t BPNode_LtpStart(uint32 id)
     }
 #endif
     if (!local || !peer || local == peer) return BPLIB_CLA_IO_ERROR;
+    /* An explicitly requested encapsulated contact cannot fall back to raw LTP. */
+    snprintf(key, sizeof(key), "BPNODE_LTP_EPP_%u", (unsigned)id);
+    const char *mode = getenv(key);
+#ifdef BPNODE_ENABLE_FIVE_NODE_DEMO
+    if (getenv("BPNODE_DEMO_LTP")) mode = getenv("BPNODE_DEMO_EPP");
+#endif
+    if (mode && strcmp(mode, "1")) return BPLIB_CLA_IO_ERROR;
+#ifndef BPNODE_ENABLE_EPP
+    if (mode) return BPLIB_CLA_IO_ERROR;
+#endif
     pthread_mutex_lock(&lifecycle);
     if (!contacts[id].rx)
     {
-        contacts[id].rx = BP_LtpOpen(cfg->ClaInAddr, cfg->ClaInPort, cfg->ClaOutAddr, peer);
+#ifdef BPNODE_ENABLE_EPP
+        contacts[id].epp = mode != NULL;
+        if (contacts[id].epp)
+            contacts[id].rx = BP_LtpOpenEpp(cfg->ClaInAddr, cfg->ClaInPort, cfg->ClaOutAddr, peer);
+        else
+#endif
+            contacts[id].rx = BP_LtpOpen(cfg->ClaInAddr, cfg->ClaInPort, cfg->ClaOutAddr, peer);
         contacts[id].engine = local;
     }
     int ready = contacts[id].rx != NULL;
@@ -108,7 +127,15 @@ BPLib_Status_t BPNode_LtpSend(uint32 id, const void *wire, size_t size)
     const BPLib_CLA_ContactsSet_t *cfg = &BPNode_AppData.ConfigPtrs.ContactsConfigPtr->ContactSet[id];
     pthread_mutex_lock(&lifecycle);
     uint64_t local = contacts[id].rx ? contacts[id].engine : 0;
+#ifdef BPNODE_ENABLE_EPP
+    int epp = contacts[id].epp;
+#endif
     pthread_mutex_unlock(&lifecycle);
+#ifdef BPNODE_ENABLE_EPP
+    if (epp)
+        return BP_LtpSendEpp(cfg->ClaOutAddr, cfg->ClaOutPort, local, wire, size, 1000) == 0
+                   ? BPLIB_SUCCESS : BPLIB_CLA_IO_ERROR;
+#endif
     return BP_LtpSend(cfg->ClaOutAddr, cfg->ClaOutPort, local, wire, size, 1000) == 0
                ? BPLIB_SUCCESS : BPLIB_CLA_IO_ERROR;
 }

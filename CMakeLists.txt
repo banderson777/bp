@@ -53,6 +53,12 @@ if(BPNODE_ENABLE_LTP)
   target_compile_definitions(bpnode PRIVATE BPNODE_ENABLE_LTP)
 endif()
 
+option(BPNODE_ENABLE_EPP "Include the CCSDS EPP convergence layer and Linux packet channel" OFF)
+if(BPNODE_ENABLE_EPP)
+  target_sources(bpnode PRIVATE fsw/src/bpnode_epp.c ../integration/bplib_epp_cla.c)
+  target_compile_definitions(bpnode PRIVATE BPNODE_ENABLE_EPP)
+endif()
+
 target_include_directories(bpnode PUBLIC fsw/inc)
 target_include_directories(bpnode PUBLIC fsw/fwp)
 target_include_directories(bpnode PUBLIC fsw/src)

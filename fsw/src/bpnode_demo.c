@@ -503,6 +503,15 @@ CFE_Status_t BPNode_DemoConfigure(void)
         printf("DEMO LTP/UDP enabled on all active contacts\n");
 #endif
     }
+    if (getenv("BPNODE_DEMO_EPP"))
+    {
+#ifndef BPNODE_ENABLE_EPP
+        return CFE_ES_BAD_ARGUMENT;
+#else
+        if (lunar || base > 65520 || strcmp(getenv("BPNODE_DEMO_EPP"), "1")) return CFE_ES_BAD_ARGUMENT;
+        printf("DEMO EPP enabled for %s\n", getenv("BPNODE_DEMO_LTP") ? "LTP segments" : "BP bundles");
+#endif
+    }
     for (unsigned contact = 0; contact < (lunar ? BPLIB_MAX_NUM_CONTACTS : 2); ++contact)
     {
         BPLib_CLA_ContactsSet_t *entry = &config->ContactsConfigPtr->ContactSet[contact];
@@ -557,12 +566,12 @@ CFE_Status_t BPNode_DemoConfigure(void)
             if (plain_destination_node != 50)
                 entry->DestEIDs[1] = pattern(plain_destination_node, plain_destination_node, 1, 1);
         }
-#ifdef BPNODE_ENABLE_LTP
+#if defined(BPNODE_ENABLE_LTP) || defined(BPNODE_ENABLE_EPP)
         /* Each link uses separate UDP ports for data and returning BP custody
          * signals. LTP report/ACK traffic goes to the sending socket itself. */
-        if (getenv("BPNODE_DEMO_LTP") && contact < contact_count)
+        if ((getenv("BPNODE_DEMO_LTP") || getenv("BPNODE_DEMO_EPP")) && contact < contact_count)
         {
-            entry->CLAType = BPLib_LTP_CLA;
+            entry->CLAType = getenv("BPNODE_DEMO_LTP") ? BPLib_LTP_CLA : BPLib_EPP_CLA;
             strcpy(entry->ClaInAddr, "127.0.0.1");
             strcpy(entry->ClaOutAddr, "127.0.0.1");
             if (entry->ClaInPort) entry->ClaOutPort = entry->ClaInPort + 10;

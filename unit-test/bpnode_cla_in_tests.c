@@ -228,7 +228,7 @@ void Test_BPNode_ClaIn_Setup_EppNom(void)
 
     BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.CLAType = BPLib_EPP_CLA;
 
-    UtAssert_EQ(BPLib_Status_t, BPNode_ClaIn_Setup(ContactId), BPLIB_SUCCESS);
+    UtAssert_EQ(BPLib_Status_t, BPNode_ClaIn_Setup(ContactId), BPLIB_CLA_IO_ERROR);
 }
 
 /** Reject an addressless contact, then reuse its initialized context with a valid listener. */
@@ -782,7 +782,7 @@ void Test_BPNode_ClaIn_Start_EppNom(void)
 
     BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.CLAType = BPLib_EPP_CLA;
 
-    UtAssert_EQ(BPLib_Status_t, BPNode_ClaIn_Start(ContactId), BPLIB_SUCCESS);
+    UtAssert_EQ(BPLib_Status_t, BPNode_ClaIn_Start(ContactId), BPLIB_CLA_IO_ERROR);
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
