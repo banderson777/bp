@@ -6,6 +6,9 @@
 
 /** Bind a receiver for a configured duplex contact. Return an error for invalid engine IDs. */
 BPLib_Status_t BPNode_LtpStart(uint32 id);
+/** Link-state cue for a temporary scheduled blackout. Resume with true.
+ * Keep the contact started. A hard stop cancels the in-flight transfer. */
+void BPNode_LtpSetAvailable(uint32 id, bool available);
 /** Close the receiver and discard volatile link state. Safe on repeated teardown. */
 void BPNode_LtpStop(uint32 id);
 /** Poll one datagram and report reception only after BPLib ingress succeeds. */

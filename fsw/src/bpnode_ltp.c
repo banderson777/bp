@@ -22,6 +22,8 @@ static struct
     BP_LtpRx *rx;
     uint64_t generation;
     uint64_t engine;
+    BP_LtpOptions options;
+    bool paused;
 #ifdef BPNODE_ENABLE_EPP
     int epp;
 #endif
@@ -37,8 +39,72 @@ static uint64_t engine_number(const char *key)
     return errno ? 0 : n;
 }
 
+/** A contact-specific decimal setting overrides its mission-wide default.
+ * Zero is valid for automatic timers, no retries, or disabled suspension. */
+static int setting(uint32 id, const char *suffix, uint32_t *value)
+{
+    char key[96];
+    snprintf(key, sizeof(key), "BPNODE_LTP_%s_%u", suffix, (unsigned)id);
+    const char *s = getenv(key);
+    if (!s)
+    {
+        snprintf(key, sizeof(key), "BPNODE_LTP_%s", suffix);
+        s = getenv(key);
+    }
+    if (!s) return 0;
+    if (!*s || s[strspn(s, "0123456789")]) return -1;
+    errno = 0;
+    unsigned long long n = strtoull(s, NULL, 10);
+    if (errno || n > UINT32_MAX) return -1;
+    *value = (uint32_t)n;
+    return 0;
+}
+
+/** Copy the link policy once per contact generation. */
+static int options(uint32 id, BP_LtpOptions *o)
+{
+    *o = (BP_LtpOptions)BP_LTP_DEFAULTS;
+    return setting(id, "ONE_WAY_LIGHT_TIME_MS", &o->one_way_ms) ||
+           setting(id, "PROCESSING_MARGIN_MS", &o->margin_ms) ||
+           setting(id, "CHECKPOINT_TIMEOUT_MS", &o->checkpoint_ms) ||
+           setting(id, "REPORT_TIMEOUT_MS", &o->report_ms) ||
+           setting(id, "MAX_RETRIES", &o->max_retries) ||
+           setting(id, "MAX_SEGMENT_BYTES", &o->segment_bytes) ||
+           setting(id, "MAX_ACTIVE_SESSIONS", &o->sessions) ||
+           setting(id, "SUSPEND_ON_CONTACT_LOSS", &o->suspend) ||
+           BP_LtpResolve(o, o);
+}
+
+/** A planned interruption preserves the open socket, assembly and retry
+ * state. Explicit ContactStop instead invalidates this generation. */
+void BPNode_LtpSetAvailable(uint32 id, bool available)
+{
+    if (id >= BPLIB_MAX_NUM_CONTACTS) return;
+    pthread_mutex_lock(&lifecycle);
+    contacts[id].paused = !available;
+    BP_LtpAvailable(contacts[id].rx, available);
+    pthread_mutex_unlock(&lifecycle);
+}
+
+typedef struct { uint32 id; uint64_t generation; } SendOwner;
+
+/** Check for shutdown or a temporary loss without retaining the lock
+ * during any network operation or waiting on a closed contact. */
+static int gate(void *context)
+{
+    SendOwner *owner = context;
+    uint32 id = owner->id;
+    pthread_mutex_lock(&lifecycle);
+    int result = !contacts[id].rx || contacts[id].generation != owner->generation
+                     ? -1 : !contacts[id].paused;
+    pthread_mutex_unlock(&lifecycle);
+    return result;
+}
+
 BPLib_Status_t BPNode_LtpStart(uint32 id)
 {
+    BP_LtpOptions policy;
+    if (id >= BPLIB_MAX_NUM_CONTACTS || options(id, &policy)) return BPLIB_CLA_IO_ERROR;
     const BPLib_CLA_ContactsSet_t *cfg = &BPNode_AppData.ConfigPtrs.ContactsConfigPtr->ContactSet[id];
     if (!memchr(cfg->ClaInAddr, 0, sizeof(cfg->ClaInAddr)) ||
         !memchr(cfg->ClaOutAddr, 0, sizeof(cfg->ClaOutAddr)) || !cfg->ClaInPort || !cfg->ClaOutPort)
@@ -80,6 +146,13 @@ BPLib_Status_t BPNode_LtpStart(uint32 id)
         else
 #endif
             contacts[id].rx = BP_LtpOpen(cfg->ClaInAddr, cfg->ClaInPort, cfg->ClaOutAddr, peer);
+        if (contacts[id].rx && BP_LtpConfigure(contacts[id].rx, &policy))
+        {
+            BP_LtpClose(contacts[id].rx);
+            contacts[id].rx = NULL;
+        }
+        contacts[id].paused = false;
+        contacts[id].options = policy;
         contacts[id].engine = local;
     }
     int ready = contacts[id].rx != NULL;
@@ -127,15 +200,13 @@ BPLib_Status_t BPNode_LtpSend(uint32 id, const void *wire, size_t size)
     const BPLib_CLA_ContactsSet_t *cfg = &BPNode_AppData.ConfigPtrs.ContactsConfigPtr->ContactSet[id];
     pthread_mutex_lock(&lifecycle);
     uint64_t local = contacts[id].rx ? contacts[id].engine : 0;
+    SendOwner owner = {id, contacts[id].generation};
+    BP_LtpOptions policy = contacts[id].options;
+    int epp = 0;
 #ifdef BPNODE_ENABLE_EPP
-    int epp = contacts[id].epp;
+    epp = contacts[id].epp;
 #endif
     pthread_mutex_unlock(&lifecycle);
-#ifdef BPNODE_ENABLE_EPP
-    if (epp)
-        return BP_LtpSendEpp(cfg->ClaOutAddr, cfg->ClaOutPort, local, wire, size, 1000) == 0
-                   ? BPLIB_SUCCESS : BPLIB_CLA_IO_ERROR;
-#endif
-    return BP_LtpSend(cfg->ClaOutAddr, cfg->ClaOutPort, local, wire, size, 1000) == 0
-               ? BPLIB_SUCCESS : BPLIB_CLA_IO_ERROR;
+    return BP_LtpTransfer(epp, cfg->ClaOutAddr, cfg->ClaOutPort, local, wire, size,
+                          &policy, gate, &owner) == 0 ? BPLIB_SUCCESS : BPLIB_CLA_IO_ERROR;
 }

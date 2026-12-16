@@ -130,6 +130,14 @@ finding without changing the configured addresses, ports or contact lifetime.
 
 ## Optional LTP/UDP contact
 
+The native adapter resolves per-contact light time, processing margin,
+timer overrides, retry limit, segment size and receive slots before start.
+`BPNode_LtpSetAvailable` signals a temporary gap. Hard stop invalidates
+the sender generation without holding the lifecycle mutex across a wait.
+See `docs/ltp-lunar.md` in the C integration repository for defaults,
+contact-index overrides and delayed five-node evidence (LTP1–LTP3).
+
+
 The integration workspace supplies the Linux LTP/UDP wire implementation
 alongside the TCP CLA. BPNode builds the LTP adapter only with
 `BPNODE_ENABLE_LTP=ON`. The previously empty LTP switch cases could
