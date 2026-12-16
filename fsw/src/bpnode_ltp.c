@@ -182,7 +182,13 @@ BPLib_Status_t BPNode_LtpReceive(uint32 id, size_t *size)
     *size = (size_t)n;
     BPLib_Status_t status = BPLIB_SUCCESS;
 #ifdef BPNODE_ENABLE_FIVE_NODE_DEMO
-    status = BPNode_DemoCommitReport(wire, *size);
+    /* Verify the complete block before archiving or processing a CCS.
+     * Even on rejection, finish this generation's admission below with
+     * false so no positive LTP report is emitted for rejected data. */
+    size_t length;
+    status = BPNode_DemoPacketPolicy(id, false, wire, *size, wire, capacity, &length);
+    if (status == BPLIB_SUCCESS && length) *size = length;
+    if (status == BPLIB_SUCCESS) status = BPNode_DemoCommitReport(wire, *size);
     if (status == BPLIB_SUCCESS) status = BPNode_DemoWire(false, wire, capacity, size);
 #endif
 #ifdef BPNODE_VIDEO_SINK_ENABLE
@@ -207,6 +213,20 @@ BPLib_Status_t BPNode_LtpSend(uint32 id, const void *wire, size_t size)
     epp = contacts[id].epp;
 #endif
     pthread_mutex_unlock(&lifecycle);
+#ifdef BPNODE_ENABLE_FIVE_NODE_DEMO
+    /* Authenticate the BP signal once before segmentation. Neither a
+     * repair nor a report should cause a separate BPSec transformation. */
+    uint8_t signed_wire[BP_LTP_MAX];
+    size_t length;
+    BPLib_Status_t status = BPNode_DemoPacketPolicy(id, true, wire, size, signed_wire,
+                                                   sizeof(signed_wire), &length);
+    if (status != BPLIB_SUCCESS) return status;
+    if (length)
+    {
+        wire = signed_wire;
+        size = length;
+    }
+#endif
     return BP_LtpTransfer(epp, cfg->ClaOutAddr, cfg->ClaOutPort, local, wire, size,
                           &policy, gate, &owner) == 0 ? BPLIB_SUCCESS : BPLIB_CLA_IO_ERROR;
 }

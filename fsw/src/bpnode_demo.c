@@ -28,8 +28,8 @@
 #include <time.h>
 
 static unsigned node, identity, contact_count;
-#ifdef BPNODE_ENABLE_EPP
-static bool signed_epp;
+#if defined(BPNODE_ENABLE_EPP) || defined(BPNODE_ENABLE_LTP)
+static bool signed_packet;
 #endif
 static bool lunar, four_mocs, source_node, sink_node, measure_load;
 /* Indices are native process numbers; addresses are BP node numbers. Each
@@ -384,13 +384,24 @@ CFE_Status_t BPNode_DemoConfigure(void)
      * BPSec. Supplying even one hop key requests this profile. */
     const char *up = getenv("BPNODE_DEMO_EPP_UPSTREAM_BIB_KEY_FILE");
     const char *down = getenv("BPNODE_DEMO_EPP_DOWNSTREAM_BIB_KEY_FILE");
+    const char *ltp_up = getenv("BPNODE_DEMO_LTP_UPSTREAM_BIB_KEY_FILE");
+    const char *ltp_down = getenv("BPNODE_DEMO_LTP_DOWNSTREAM_BIB_KEY_FILE");
+    /* LTP over EPI 1 still uses LTP keys. Reject ambiguous or incomplete
+     * settings instead of falling back to the unsigned lab profile. */
+    if (ltp_up || ltp_down)
+    {
+        if (!getenv("BPNODE_DEMO_LTP") || up || down) return CFE_ES_BAD_ARGUMENT;
+        up = ltp_up;
+        down = ltp_down;
+    }
+    else if ((up || down) && getenv("BPNODE_DEMO_LTP")) return CFE_ES_BAD_ARGUMENT;
     if (up || down)
     {
-#ifndef BPNODE_ENABLE_EPP
+#if !defined(BPNODE_ENABLE_EPP) && !defined(BPNODE_ENABLE_LTP)
         return CFE_ES_BAD_ARGUMENT;
 #else
-        if (!getenv("BPNODE_DEMO_EPP") || lunar || combined || bib_only || integrity_path ||
-            getenv("BPNODE_DEMO_LTP") || getenv("BPNODE_DEMO_PQ") ||
+        if ((!getenv("BPNODE_DEMO_EPP") && !getenv("BPNODE_DEMO_LTP")) ||
+            lunar || combined || bib_only || integrity_path || getenv("BPNODE_DEMO_PQ") ||
             getenv("BPNODE_DEMO_PLAIN_SINK") || getenv("BPNODE_DEMO_OMIT_BCB") ||
             getenv("BPNODE_DEMO_LEGACY_CCS_PEER") || protected_destination_node != 50)
             return CFE_ES_BAD_ARGUMENT;
@@ -405,8 +416,8 @@ CFE_Status_t BPNode_DemoConfigure(void)
         explicit_bzero(previous, sizeof(previous));
         explicit_bzero(next, sizeof(next));
         if (failed) return CFE_ES_BAD_ARGUMENT;
-        signed_epp = true;
-        printf("DEMO EPP authenticated custody enabled at node=%u\n", node);
+        signed_packet = true;
+        printf("DEMO %s authenticated custody enabled at node=%u\n", getenv("BPNODE_DEMO_LTP") ? "LTP" : "EPP", node);
 #endif
     }
     else if (getenv("BPNODE_DEMO_PQ"))
@@ -1020,25 +1031,25 @@ static int deliver(const uint8_t *data, size_t length)
     return persist_segment(seg, count, segments, previous, sizeof(previous), false);
 }
 
-#ifdef BPNODE_ENABLE_EPP
+#if defined(BPNODE_ENABLE_EPP) || defined(BPNODE_ENABLE_LTP)
 /** Pin direction to the managed contact before inspecting any bytes.
  * Never allow an unsigned CCS to reach BPLib through the upstream
  * data socket. Only the local source and MOC process payload security. */
-BPLib_Status_t BPNode_DemoEppPolicy(uint32 id, bool outgoing, const void *wire, size_t size,
+BPLib_Status_t BPNode_DemoPacketPolicy(uint32 id, bool outgoing, const void *wire, size_t size,
                                    void *output, size_t capacity, size_t *length)
 {
     *length = 0;
-    if (!signed_epp) return BPLIB_SUCCESS;
+    if (!signed_packet) return BPLIB_SUCCESS;
     if (id >= contact_count) return BPLIB_CLA_IO_ERROR;
     bool upstream = node > 1 && id == 0;
     if (outgoing == upstream)
     {
         if (BPLib_BSL_EppCcs(outgoing, wire, size, output, capacity, length))
         {
-            fprintf(stderr, "DEMO EPP rejected %s CCS at node=%u\n", outgoing ? "outbound" : "inbound", node);
+            fprintf(stderr, "DEMO %s rejected %s CCS at node=%u\n", getenv("BPNODE_DEMO_LTP") ? "LTP" : "EPP", outgoing ? "outbound" : "inbound", node);
             return BPLIB_CLA_IO_ERROR;
         }
-        printf("DEMO EPP %s CCS at node=%u\n", outgoing ? "signed" : "verified", node);
+        printf("DEMO %s %s CCS at node=%u\n", getenv("BPNODE_DEMO_LTP") ? "LTP" : "EPP", outgoing ? "signed" : "verified", node);
         return BPLIB_SUCCESS;
     }
     /* Decode the primary with the same parser used by normal ingress.

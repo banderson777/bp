@@ -158,10 +158,23 @@ an EPI 1 packet for every LTP segment on contact zero, including reports
 and acknowledgments. The integration repository's `docs/epp.md` describes
 the deployment limits, mission selection and regression tests.
 
+### Protected LTP in the linear mission
+
+Compile the bridge and BPNode with `BPNODE_ENABLE_LTP=ON` and set
+`BPNODE_DEMO_LTP=1`. Select EPP as well for EPI 1. Supply the active
+`BPNODE_DEMO_LTP_UPSTREAM_BIB_KEY_FILE` and
+`BPNODE_DEMO_LTP_DOWNSTREAM_BIB_KEY_FILE` paths for signed custody.
+Use separate 64-byte keys for adjacent contacts and omit direct EPP keys.
+The LTP adapter in `fsw/src/bpnode_ltp.c` authenticates the complete CCS
+before segmentation or after reassembly using `BPNode_DemoPacketPolicy`.
+A rejection completes receiver admission with failure. This keeps link
+reports separate from custody release. See the integration repository's
+`docs/ltp-interop.md` for the five-node C and Rust tests (profile LTP4).
+
 ### Protected direct EPP in the linear mission
 
 The optional five-node demo applies the EPP contact direction before BP
-ingress. `fsw/src/bpnode_epp.c` invokes `BPNode_DemoEppPolicy` in
+ingress. `fsw/src/bpnode_epp.c` invokes `BPNode_DemoPacketPolicy` in
 `fsw/src/bpnode_demo.c` to sign upstream or verify downstream type-13
 custody signals with the integration BSL bridge. Data takes the existing
 endpoint BCB path. This prevents accepting an unsigned release on the
