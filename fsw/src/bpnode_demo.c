@@ -49,6 +49,64 @@ static bool feed_done;
 static pthread_mutex_t file_lock = PTHREAD_MUTEX_INITIALIZER;
 static CFE_ES_TaskId_t link_tasks[6];
 static uint64_t sequence_id;
+
+/* Restart diagnostics only. The stream allocator and SQLite remain the
+ * authorities for identity and custody. A lost record costs a diagnostic
+ * miss, never an admission, release or retry. One process owns this file. */
+enum { OFFER_SLOTS = 4096, OFFER_BYTES = 20 };
+static int offer_fd = -1;
+static unsigned offer_slot;
+
+static void remember_offer(uint64_t stream, uint64_t number)
+{
+    if (offer_fd < 0) return;
+    uint8_t record[OFFER_BYTES];
+    for (unsigned i = 0; i < 8; ++i) {
+        record[7-i] = (uint8_t)(stream >> (8*i));
+        record[15-i] = (uint8_t)(number >> (8*i));
+    }
+    uint32_t check = crc32(0, record, 16);
+    for (unsigned i = 0; i < 4; ++i) record[19-i] = (uint8_t)(check >> (8*i));
+    /* No fsync on the transmit path. Torn records fail the CRC on reload. */
+    if (pwrite(offer_fd, record, sizeof(record), offer_slot * OFFER_BYTES) != sizeof(record)) {
+        fprintf(stderr, "DEMO custody offer history write failed\n");
+        close(offer_fd);
+        offer_fd = -1;
+    }
+    offer_slot = (offer_slot + 1) % OFFER_SLOTS;
+}
+
+/* A prior process allocated these exact pairs. Never reconstruct a live
+ * sequence mapping from them. The recovered bundle gets a fresh offer. */
+static void restore_offers(BPLib_CT_Context_t *ct)
+{
+    struct stat info;
+    if (offer_fd >= 0) close(offer_fd);
+    offer_fd = open("custody-offers", O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK, 0600);
+    if (offer_fd < 0 || fstat(offer_fd, &info) || !S_ISREG(info.st_mode) ||
+        info.st_nlink != 1 || info.st_uid != geteuid() || info.st_size > OFFER_SLOTS * OFFER_BYTES) {
+        if (offer_fd >= 0) close(offer_fd);
+        offer_fd = -1;
+        fprintf(stderr, "DEMO custody offer history unavailable\n");
+        return;
+    }
+    offer_slot = (info.st_size / OFFER_BYTES) % OFFER_SLOTS;
+    ct->ObserveOffer = remember_offer;
+    uint8_t record[OFFER_BYTES];
+    for (off_t pos = 0; pos + OFFER_BYTES <= info.st_size; pos += OFFER_BYTES) {
+        if (pread(offer_fd, record, sizeof(record), pos) != sizeof(record)) break;
+        uint32_t check = 0;
+        for (unsigned i = 16; i < OFFER_BYTES; ++i) check = (check << 8) | record[i];
+        if (check != crc32(0, record, 16)) continue;
+        uint64_t stream = 0, number = 0;
+        for (unsigned i = 0; i < 8; ++i) {
+            stream = (stream << 8) | record[i];
+            number = (number << 8) | record[8+i];
+        }
+        if (stream && stream <= sequence_id && stream != BPLIB_CT_SEQ_ID_ROLLOVER_VALUE)
+            BPLib_CT_RememberRetired(ct, stream, number);
+    }
+}
 static unsigned feed_batch = 8;
 static unsigned long custody_window;
 static unsigned feed_delay_ms;
@@ -277,6 +335,7 @@ static int recover_custody(void)
         if (errno || !instance->Ct.LegacyCcsPeer) return -1;
     }
     instance->Ct.AllocateSequenceId = allocate_sequence;
+    restore_offers(&instance->Ct);
     sqlite3_stmt *query = NULL;
     if (sqlite3_prepare_v2(instance->BundleStorage.db,
             "SELECT bundle_id FROM bundle_data WHERE is_custodial=1 AND egress_attempted=0",

@@ -184,3 +184,24 @@ and `BPNODE_DEMO_EPP_DOWNSTREAM_BIB_KEY_FILE` for the neighbors present,
 using distinct 64-byte raw keys per hop. Omitting both leaves signed
 custody disabled. See `docs/epp-interop.md` in the C integration project
 for key placement, compatibility limits and tests (profile EPP2).
+
+## Recognizing pre-restart custody signals
+
+The native demo records newly assigned stream/sequence pairs in the
+node's private custody-offers file. A fixed ring holds 4,096 records
+of two big-endian 64-bit values followed by a big-endian CRC-32. Writes
+use the existing CT lock. The file is diagnostic history and is not
+synchronized to stable storage for every offer. Keep it local to the
+same instance as custody-sequence. Start a new lab in a fresh directory.
+
+On startup only complete records with a matching CRC and a valid stream
+at or below the persisted allocator watermark enter BPLib's retired
+history. This history cannot restore ownership or acknowledge a new
+offer. SQLite remains authoritative for pending bundles and recovered
+bundles are assigned fresh stream IDs. An unavailable file, lost write,
+bad checksum or eviction can leave a late signal unrecognized. The CRC
+detects accidental damage and does not authenticate the history file.
+
+This change requires a BPLib build with the CT ObserveOffer callback
+and retired-pair history. See docs/wsl-custody-replay.md in the integration
+repository for regression evidence.
