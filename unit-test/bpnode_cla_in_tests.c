@@ -29,6 +29,8 @@
 
 #include "bpnode_cla_in.h"
 #include "bpnode_test_utils.h"
+#include "bpnode_epp.h"
+#include "bpnode_ltp.h"
 
 
 /*
@@ -219,7 +221,11 @@ void Test_BPNode_ClaIn_Setup_LtpNom(void)
 
     BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.CLAType = BPLib_LTP_CLA;
 
+#ifdef BPNODE_ENABLE_LTP
+    UtAssert_EQ(BPLib_Status_t, BPNode_ClaIn_Setup(ContactId), BPLIB_SUCCESS);
+#else
     UtAssert_EQ(BPLib_Status_t, BPNode_ClaIn_Setup(ContactId), BPLIB_CLA_IO_ERROR);
+#endif
 }
 
 void Test_BPNode_ClaIn_Setup_EppNom(void)
@@ -228,7 +234,11 @@ void Test_BPNode_ClaIn_Setup_EppNom(void)
 
     BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.CLAType = BPLib_EPP_CLA;
 
+#ifdef BPNODE_ENABLE_EPP
+    UtAssert_EQ(BPLib_Status_t, BPNode_ClaIn_Setup(ContactId), BPLIB_SUCCESS);
+#else
     UtAssert_EQ(BPLib_Status_t, BPNode_ClaIn_Setup(ContactId), BPLIB_CLA_IO_ERROR);
+#endif
 }
 
 /** Reject an addressless contact, then reuse its initialized context with a valid listener. */
@@ -556,26 +566,40 @@ void Test_BPNode_ClaIn_ProcessBundleInput_SbNom(void)
 void Test_BPNode_ClaIn_ProcessBundleInput_LtpNom(void)
 {
     uint8 ContactId;
-    size_t BundleSize;
+    size_t BundleSize = 1;
 
     /* LTP case */
     ContactId = 0;
     BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.CLAType = BPLib_LTP_CLA;
 
+#ifdef BPNODE_ENABLE_LTP
+    UtAssert_UINT32_EQ(BPNode_ClaIn_ProcessBundleInput(ContactId, &BundleSize), BPLIB_SUCCESS);
+    UtAssert_STUB_COUNT(BPNode_LtpReceive, 1);
+    UT_SetDefaultReturnValue(UT_KEY(BPNode_LtpReceive), BPLIB_CLA_IO_ERROR);
+    UtAssert_UINT32_EQ(BPNode_ClaIn_ProcessBundleInput(ContactId, &BundleSize), BPLIB_CLA_IO_ERROR);
+#else
     UtAssert_UINT32_EQ(BPNode_ClaIn_ProcessBundleInput(ContactId, &BundleSize), BPLIB_TIMEOUT);
+#endif
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
 void Test_BPNode_ClaIn_ProcessBundleInput_EppNom(void)
 {
     uint8 ContactId;
-    size_t BundleSize;
+    size_t BundleSize = 1;
 
     /* EPP case */
     ContactId = 0;
     BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.CLAType = BPLib_EPP_CLA;
 
+#ifdef BPNODE_ENABLE_EPP
+    UtAssert_UINT32_EQ(BPNode_ClaIn_ProcessBundleInput(ContactId, &BundleSize), BPLIB_SUCCESS);
+    UtAssert_STUB_COUNT(BPNode_EppReceive, 1);
+    UT_SetDefaultReturnValue(UT_KEY(BPNode_EppReceive), BPLIB_CLA_IO_ERROR);
+    UtAssert_UINT32_EQ(BPNode_ClaIn_ProcessBundleInput(ContactId, &BundleSize), BPLIB_CLA_IO_ERROR);
+#else
     UtAssert_UINT32_EQ(BPNode_ClaIn_ProcessBundleInput(ContactId, &BundleSize), BPLIB_TIMEOUT);
+#endif
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
@@ -772,7 +796,14 @@ void Test_BPNode_ClaIn_Start_LtpNom(void)
 
     BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.CLAType = BPLib_LTP_CLA;
 
+#ifdef BPNODE_ENABLE_LTP
+    UtAssert_EQ(BPLib_Status_t, BPNode_ClaIn_Start(ContactId), BPLIB_SUCCESS);
+    UtAssert_STUB_COUNT(BPNode_LtpStart, 1);
+    UT_SetDefaultReturnValue(UT_KEY(BPNode_LtpStart), BPLIB_CLA_IO_ERROR);
     UtAssert_EQ(BPLib_Status_t, BPNode_ClaIn_Start(ContactId), BPLIB_CLA_IO_ERROR);
+#else
+    UtAssert_EQ(BPLib_Status_t, BPNode_ClaIn_Start(ContactId), BPLIB_CLA_IO_ERROR);
+#endif
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
@@ -782,7 +813,14 @@ void Test_BPNode_ClaIn_Start_EppNom(void)
 
     BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.CLAType = BPLib_EPP_CLA;
 
+#ifdef BPNODE_ENABLE_EPP
+    UtAssert_EQ(BPLib_Status_t, BPNode_ClaIn_Start(ContactId), BPLIB_SUCCESS);
+    UtAssert_STUB_COUNT(BPNode_EppStart, 1);
+    UT_SetDefaultReturnValue(UT_KEY(BPNode_EppStart), BPLIB_CLA_IO_ERROR);
     UtAssert_EQ(BPLib_Status_t, BPNode_ClaIn_Start(ContactId), BPLIB_CLA_IO_ERROR);
+#else
+    UtAssert_EQ(BPLib_Status_t, BPNode_ClaIn_Start(ContactId), BPLIB_CLA_IO_ERROR);
+#endif
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 

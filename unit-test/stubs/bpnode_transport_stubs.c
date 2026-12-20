@@ -2,6 +2,8 @@
  * socket, provision a key or start a worker. The integration and native
  * tests exercise the real adapters. UT_DEFAULT_IMPL records each call. */
 #include "bpnode_demo.h"
+#include "bpnode_epp.h"
+#include "bpnode_ltp.h"
 #include "bpnode_video_sink.h"
 #include "bplib_tcp_cla.h"
 #include "bplib_bsl_security.h"
@@ -120,4 +122,74 @@ BPLib_Status_t BPLib_TCPCLA_TryReceive(BPLib_TCPCLA_t *cla, void *bundle,
     (void)timeout;
     *size = 0;
     return UT_DEFAULT_IMPL_RC(BPLib_TCPCLA_TryReceive, BPLIB_ERROR);
+}
+
+/** Record the isolated Epp Start operation without starting a transport. */
+BPLib_Status_t BPNode_EppStart(uint32 id)
+{
+    (void)id;
+    return UT_DEFAULT_IMPL(BPNode_EppStart);
+}
+
+/** Record the isolated Epp Stop operation without starting a transport. */
+void BPNode_EppStop(uint32 id)
+{
+    (void)id;
+    (void)UT_DEFAULT_IMPL(BPNode_EppStop);
+}
+
+/** Record the isolated Epp Receive operation without starting a transport. */
+BPLib_Status_t BPNode_EppReceive(uint32 id, size_t *size)
+{
+    (void)id;
+    (void)size;
+    return UT_DEFAULT_IMPL(BPNode_EppReceive);
+}
+
+/** Record the isolated Epp Send operation without starting a transport. */
+BPLib_Status_t BPNode_EppSend(uint32 id, const void *wire, size_t size)
+{
+    (void)id;
+    (void)wire;
+    (void)size;
+    return UT_DEFAULT_IMPL(BPNode_EppSend);
+}
+
+/** Record the isolated Ltp Start operation without starting a transport. */
+BPLib_Status_t BPNode_LtpStart(uint32 id)
+{
+    (void)id;
+    return UT_DEFAULT_IMPL(BPNode_LtpStart);
+}
+
+/** Record the isolated Ltp Stop operation without starting a transport. */
+void BPNode_LtpStop(uint32 id)
+{
+    (void)id;
+    (void)UT_DEFAULT_IMPL(BPNode_LtpStop);
+}
+
+/** Record the isolated Ltp Receive operation without starting a transport. */
+BPLib_Status_t BPNode_LtpReceive(uint32 id, size_t *size)
+{
+    (void)id;
+    (void)size;
+    return UT_DEFAULT_IMPL(BPNode_LtpReceive);
+}
+
+/** Record the isolated Ltp Send operation without starting a transport. */
+BPLib_Status_t BPNode_LtpSend(uint32 id, const void *wire, size_t size)
+{
+    (void)id;
+    (void)wire;
+    (void)size;
+    return UT_DEFAULT_IMPL(BPNode_LtpSend);
+}
+
+/** Record the isolated Ltp SetAvailable operation without starting a transport. */
+void BPNode_LtpSetAvailable(uint32 id, bool available)
+{
+    (void)id;
+    (void)available;
+    (void)UT_DEFAULT_IMPL(BPNode_LtpSetAvailable);
 }

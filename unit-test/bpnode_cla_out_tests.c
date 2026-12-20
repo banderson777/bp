@@ -29,6 +29,8 @@
 
 #include "bpnode_cla_out.h"
 #include "bpnode_test_utils.h"
+#include "bpnode_epp.h"
+#include "bpnode_ltp.h"
 #include "bplib_tcp_cla.h"
 /** Inject the TCP send outcome without opening a socket or retaining the caller’s buffer. */
 BPLib_Status_t BPLib_TCPCLA_Send(BPLib_TCPCLA_t *Cla, const void *Bundle, size_t Size, uint32_t TimeoutMs)
@@ -324,12 +326,19 @@ void Test_BPNode_ClaOut_ProcessBundleOutput_UdpNom(void)
 
 void Test_BPNode_ClaOut_ProcessBundleOutput_LtpNom(void)
 {
-    size_t BundleSize;
+    size_t BundleSize = 1;
     uint32 ContactId = 0;
 
     BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.CLAType = BPLib_LTP_CLA;
 
+#ifdef BPNODE_ENABLE_LTP
+    UtAssert_UINT32_EQ(BPNode_ClaOut_ProcessBundleOutput(ContactId, &BundleSize), BPLIB_SUCCESS);
+    UtAssert_STUB_COUNT(BPNode_LtpSend, 1);
+    UT_SetDefaultReturnValue(UT_KEY(BPNode_LtpSend), BPLIB_CLA_IO_ERROR);
     UtAssert_UINT32_EQ(BPNode_ClaOut_ProcessBundleOutput(ContactId, &BundleSize), BPLIB_CLA_IO_ERROR);
+#else
+    UtAssert_UINT32_EQ(BPNode_ClaOut_ProcessBundleOutput(ContactId, &BundleSize), BPLIB_CLA_IO_ERROR);
+#endif
 
     UtAssert_STUB_COUNT(CFE_SB_TransmitMsg, 0);
     UtAssert_STUB_COUNT(CFE_PSP_IODriver_Command, 0);
@@ -337,12 +346,19 @@ void Test_BPNode_ClaOut_ProcessBundleOutput_LtpNom(void)
 
 void Test_BPNode_ClaOut_ProcessBundleOutput_EppNom(void)
 {
-    size_t BundleSize;
+    size_t BundleSize = 1;
     uint32 ContactId = 0;
 
     BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.CLAType = BPLib_EPP_CLA;
 
+#ifdef BPNODE_ENABLE_EPP
+    UtAssert_UINT32_EQ(BPNode_ClaOut_ProcessBundleOutput(ContactId, &BundleSize), BPLIB_SUCCESS);
+    UtAssert_STUB_COUNT(BPNode_EppSend, 1);
+    UT_SetDefaultReturnValue(UT_KEY(BPNode_EppSend), BPLIB_CLA_IO_ERROR);
     UtAssert_UINT32_EQ(BPNode_ClaOut_ProcessBundleOutput(ContactId, &BundleSize), BPLIB_CLA_IO_ERROR);
+#else
+    UtAssert_UINT32_EQ(BPNode_ClaOut_ProcessBundleOutput(ContactId, &BundleSize), BPLIB_CLA_IO_ERROR);
+#endif
 
     UtAssert_STUB_COUNT(CFE_SB_TransmitMsg, 0);
     UtAssert_STUB_COUNT(CFE_PSP_IODriver_Command, 0);
