@@ -184,6 +184,17 @@ void BPNode_ClaIn_TaskMain(uint32 ContactId)
 #endif
         const bool TcpclBurst = BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.CLAType == BPLib_TCP_CLA &&
                                 BPNode_AppData.ClaInData[ContactId].TcpCla.Protocol == BPLib_TCPCLA_TCPCLV4;
+        uint32 BurstLimit = TcpclBurst ? BPNODE_TCPCLA_BURST_RECHECKS : 0;
+        BPLib_Status_t IdleStatus = BPLIB_CLA_TIMEOUT;
+#ifdef BPNODE_ENABLE_LTP
+        if (BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.CLAType == BPLib_LTP_CLA)
+        {
+            /* Signed custody signals arrive in independent reverse sessions.
+             * Keep that induct responsive while the other end awaits a report. */
+            BurstLimit = BPNODE_LTP_BURST_RECHECKS;
+            IdleStatus = BPLIB_TIMEOUT;
+        }
+#endif
         uint32 Rechecks = 0;
 
         while (Status == BPLIB_SUCCESS &&
@@ -194,9 +205,9 @@ void BPNode_ClaIn_TaskMain(uint32 ContactId)
             if (Status == BPLIB_SUCCESS)
             {
                 BPNode_AppData.ClaInData[ContactId].BitsIngressed += (BundleSize * BPNODE_BITS_PER_BYTE);
-                Rechecks = TcpclBurst && BundleSize > 0 ? BPNODE_TCPCLA_BURST_RECHECKS : 0;
+                Rechecks = BundleSize > 0 ? BurstLimit : 0;
             }
-            else if (Status == BPLIB_CLA_TIMEOUT && BundleSize == 0 && Rechecks > 0)
+            else if (Status == IdleStatus && BundleSize == 0 && Rechecks > 0)
             {
                 /* A stop-and-wait sender may commit its custody deadline
                  * between the ACK and next header. Yield outside the dispatcher

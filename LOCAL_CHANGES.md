@@ -171,6 +171,22 @@ A rejection completes receiver admission with failure. This keeps link
 reports separate from custody release. See the integration repository's
 `docs/ltp-interop.md` for the five-node C and Rust tests (profile LTP4).
 
+### LTP scheduling and custody replies
+
+The optional LTP worker requires `BP_LtpPollBurst` from the matching
+integration bridge. It drains up to 32 queued datagrams per call and
+returns the first complete block for normal admission. The worker
+charges successful admissions to its existing ingress budget. A
+successful admission arms up to `BPNODE_LTP_BURST_RECHECKS` (default
+12) one-millisecond idle rechecks on that contact. These follow both
+data and signed custody blocks. They run outside the lifecycle lock.
+An empty first poll has no delay. Set the macro to zero to disable
+the extra waits. The lab's periodic wake and BP timers are unchanged.
+
+See `docs/wsl-ltp.md` in the integration repository for one-hop
+results and regression coverage. The direct peer mapping is confined
+to a disposable benchmark build.
+
 ### Protected direct EPP in the linear mission
 
 The optional five-node demo applies the EPP contact direction before BP

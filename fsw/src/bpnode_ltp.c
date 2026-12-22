@@ -175,7 +175,7 @@ BPLib_Status_t BPNode_LtpReceive(uint32 id, size_t *size)
     const size_t capacity = sizeof(BPNode_AppData.ClaInData[id].PSP_Buffer);
     pthread_mutex_lock(&lifecycle);
     uint64_t gen = contacts[id].generation;
-    int n = BP_LtpPoll(contacts[id].rx, wire, capacity);
+    int n = BP_LtpPollBurst(contacts[id].rx, wire, capacity);
     pthread_mutex_unlock(&lifecycle);
     if (n <= 0) return n ? BPLIB_CLA_IO_ERROR : BPLIB_TIMEOUT;
 

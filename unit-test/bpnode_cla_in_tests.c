@@ -563,6 +563,37 @@ void Test_BPNode_ClaIn_ProcessBundleInput_SbNom(void)
     UtAssert_STUB_COUNT(BPLib_CLA_Ingress, 1);
 }
 
+#ifdef BPNODE_ENABLE_LTP
+/* Empty entry returns immediately. Only successful block admission arms
+ * the bounded rechecks for the next data or reverse custody session. */
+void Test_BPNode_ClaIn_TaskMain_LtpIdle(void)
+{
+    BPLib_CLA_ContactRunState_t state = BPLIB_CLA_STARTED;
+    BPNode_AppData.BplibInst.ContCtxt[0].Config.CLAType = BPLib_LTP_CLA;
+    BPNode_AppData.BplibInst.ContCtxt[0].Config.IngressBitsPerCycle = 80000;
+    UT_SetDataBuffer(UT_KEY(BPLib_CLA_GetContactRunState), &state, sizeof(state), false);
+    UT_SetDefaultReturnValue(UT_KEY(BPNode_LtpReceive), BPLIB_TIMEOUT);
+    UtAssert_VOIDCALL(BPNode_ClaIn_TaskMain(0));
+    UtAssert_STUB_COUNT(BPNode_LtpReceive, 1);
+    UtAssert_STUB_COUNT(OS_TaskDelay, 0);
+}
+
+void Test_BPNode_ClaIn_TaskMain_LtpBurst(void)
+{
+    BPLib_CLA_ContactRunState_t state = BPLIB_CLA_STARTED;
+    size_t size = 100;
+    BPNode_AppData.BplibInst.ContCtxt[0].Config.CLAType = BPLib_LTP_CLA;
+    BPNode_AppData.BplibInst.ContCtxt[0].Config.IngressBitsPerCycle = 80000;
+    UT_SetDataBuffer(UT_KEY(BPLib_CLA_GetContactRunState), &state, sizeof(state), false);
+    UT_SetDataBuffer(UT_KEY(BPNode_LtpReceive), &size, sizeof(size), false);
+    UT_SetDefaultReturnValue(UT_KEY(BPNode_LtpReceive), BPLIB_TIMEOUT);
+    UT_SetDeferredRetcode(UT_KEY(BPNode_LtpReceive), 1, BPLIB_SUCCESS);
+    UtAssert_VOIDCALL(BPNode_ClaIn_TaskMain(0));
+    UtAssert_STUB_COUNT(OS_TaskDelay, BPNODE_LTP_BURST_RECHECKS);
+    UtAssert_STUB_COUNT(BPNode_LtpReceive, 2 + BPNODE_LTP_BURST_RECHECKS);
+}
+#endif
+
 void Test_BPNode_ClaIn_ProcessBundleInput_LtpNom(void)
 {
     uint8 ContactId;
@@ -985,6 +1016,10 @@ void UtTest_Setup(void)
 
     ADD_TEST(Test_BPNode_ClaIn_ProcessBundleInput_UdpNom);
     ADD_TEST(Test_BPNode_ClaIn_ProcessBundleInput_SbNom);
+#ifdef BPNODE_ENABLE_LTP
+    ADD_TEST(Test_BPNode_ClaIn_TaskMain_LtpIdle);
+    ADD_TEST(Test_BPNode_ClaIn_TaskMain_LtpBurst);
+#endif
     ADD_TEST(Test_BPNode_ClaIn_ProcessBundleInput_LtpNom);
     ADD_TEST(Test_BPNode_ClaIn_ProcessBundleInput_EppNom);
     ADD_TEST(Test_BPNode_ClaIn_ProcessBundleInput_TcpNom);

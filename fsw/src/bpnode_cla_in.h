@@ -34,6 +34,12 @@
 #endif
 
 
+/** Extra 1 ms checks after LTP admission, including reverse custody.
+ * Zero disables the active rechecks without changing idle scheduling. */
+#ifndef BPNODE_LTP_BURST_RECHECKS
+#define BPNODE_LTP_BURST_RECHECKS 12u
+#endif
+
 /*
 ** Include Files
 */

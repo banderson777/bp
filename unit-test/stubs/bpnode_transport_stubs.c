@@ -173,8 +173,9 @@ void BPNode_LtpStop(uint32 id)
 BPLib_Status_t BPNode_LtpReceive(uint32 id, size_t *size)
 {
     (void)id;
-    (void)size;
-    return UT_DEFAULT_IMPL(BPNode_LtpReceive);
+    BPLib_Status_t status = UT_DEFAULT_IMPL(BPNode_LtpReceive);
+    if (status == BPLIB_SUCCESS) UT_Stub_CopyToLocal(UT_KEY(BPNode_LtpReceive), size, sizeof(*size));
+    return status;
 }
 
 /** Record the isolated Ltp Send operation without starting a transport. */
