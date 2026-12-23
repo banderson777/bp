@@ -141,6 +141,10 @@ uint32 BPNode_NotifGetCount(BPNode_Notif_t* Notif);
  */
 int32 BPNode_NotifWait(BPNode_Notif_t* Notif, uint32 OldCount, int32 TimeoutMs);
 
+/** Atomically wait for and consume the latest count. Preserve it on error. */
+int32 BPNode_NotifWaitNext(BPNode_Notif_t *Notif, uint32 *Count, int32 TimeoutMs);
+
+
 /**
  * \brief Wait for exact notification
  *

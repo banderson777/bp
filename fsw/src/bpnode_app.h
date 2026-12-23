@@ -106,6 +106,8 @@ typedef struct
     /* BPLib Instance State */
     BPLib_Instance_t            BplibInst;
     void                       *MemPool;
+    BPNode_Notif_t MaintWorkNotif;
+    bool           SeparateMaint;
 } BPNode_AppData_t;
 
 /*
@@ -113,6 +115,19 @@ typedef struct
 */
 
 extern BPNode_AppData_t BPNode_AppData;
+
+/** Regular ticks serve all workers. A committed drain needs only maintenance.
+ * Selection is fixed before child tasks start and until they exit. */
+static inline BPNode_Notif_t *BPNode_MaintNotification(void)
+{
+    return BPNode_AppData.SeparateMaint ? &BPNode_AppData.MaintWorkNotif : &BPNode_AppData.ChildStartWorkNotif;
+}
+
+static inline void BPNode_WakeWorkers(void)
+{
+    if (BPNode_AppData.SeparateMaint) BPNode_NotifSet(&BPNode_AppData.MaintWorkNotif);
+    BPNode_NotifSet(&BPNode_AppData.ChildStartWorkNotif);
+}
 
 /*
 ** Exported Functions

@@ -114,6 +114,19 @@ int32 BPNode_NotifWait(BPNode_Notif_t *Notif, uint32 OldCount, int32 TimeoutMs)
     return UT_GenStub_GetReturnValue(BPNode_NotifWait, int32);
 }
 
+int32 BPNode_NotifWaitNext(BPNode_Notif_t *Notif, uint32 *OldCount, int32 TimeoutMs)
+{
+    UT_GenStub_SetupReturnBuffer(BPNode_NotifWaitNext, int32);
+
+    UT_GenStub_AddParam(BPNode_NotifWaitNext, BPNode_Notif_t *, Notif);
+    UT_GenStub_AddParam(BPNode_NotifWaitNext, uint32 *, OldCount);
+    UT_GenStub_AddParam(BPNode_NotifWaitNext, int32, TimeoutMs);
+
+    UT_GenStub_Execute(BPNode_NotifWaitNext, Basic, NULL);
+
+    return UT_GenStub_GetReturnValue(BPNode_NotifWaitNext, int32);
+}
+
 /*
  * ----------------------------------------------------
  * Generated stub function for BPNode_NotifWaitExact()

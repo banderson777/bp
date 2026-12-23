@@ -113,7 +113,8 @@ void Test_BPNode_NotifWait_Nominal(void)
     BPNode_AppData.ChildStartWorkNotif.Count = 1234;
     UT_SetHandlerFunction(UT_KEY(OS_CondVarTimedWait), UT_Handler_OS_CondVarTimedWait, NULL);
 
-    Status = BPNode_NotifWait(&BPNode_AppData.ChildStartWorkNotif, OldCount, Timeout);
+    Status = BPNode_NotifWaitNext(&BPNode_AppData.ChildStartWorkNotif, &OldCount, Timeout);
+    UtAssert_UINT32_EQ(OldCount, 1235);
 
     UtAssert_INT32_EQ(Status, OS_SUCCESS);
 } 
@@ -129,7 +130,8 @@ void Test_BPNode_NotifWait_Timeout(void)
     
     UT_SetDefaultReturnValue(UT_KEY(OS_CondVarTimedWait), OS_ERROR_TIMEOUT);
 
-    Status = BPNode_NotifWait(&BPNode_AppData.ChildStartWorkNotif, OldCount, Timeout);
+    Status = BPNode_NotifWaitNext(&BPNode_AppData.ChildStartWorkNotif, &OldCount, Timeout);
+    UtAssert_UINT32_EQ(OldCount, 1234);
 
     UtAssert_INT32_EQ(Status, OS_ERROR_TIMEOUT);
 } 

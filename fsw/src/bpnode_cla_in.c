@@ -249,7 +249,7 @@ void BPNode_ClaIn_TaskMain(uint32 ContactId)
                 /* One final empty poll after the bounded rechecks. Wake
                  * egress only after a successful job submission. Normal
                  * maintenance still handles late commits and retries. */
-                BPNode_NotifSet(&BPNode_AppData.ChildStartWorkNotif);
+                BPNode_WakeWorkers();
             }
 #endif
         }

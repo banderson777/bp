@@ -183,20 +183,18 @@ void BPNode_TaskMain(void)
         TaskData->RunStatus = CFE_ES_RunStatus_APP_ERROR;
     }
 
+    BPNode_Notif_t *Work = TaskData == &BPNode_AppData.MaintData.TaskData ?
+                           BPNode_MaintNotification() : &BPNode_AppData.ChildStartWorkNotif;
     /* General task runloop */
     while(CFE_ES_RunLoop(&TaskData->RunStatus))
     {
         /* Wait for the main task to notify child tasks that it's time to start work */
         BPLib_PL_PerfLogExit(TaskData->PerfId);
-        Status = BPNode_NotifWait(&BPNode_AppData.ChildStartWorkNotif, 
-                                                    RunCount, BPNODE_WAKEUP_WAIT_MSEC);
+        Status = BPNode_NotifWaitNext(Work, &RunCount, BPNODE_WAKEUP_WAIT_MSEC);
         BPLib_PL_PerfLogEntry(TaskData->PerfId);
 
         if (Status == OS_SUCCESS)
         {
-            /* Save notification's run count for use in the next wakeup */
-            RunCount = BPNode_NotifGetCount(&BPNode_AppData.ChildStartWorkNotif);
-
             /* Call task type-specific main function */
             TaskData->TaskMainFunc(TaskData->TaskId);
             BPNode_TaskPace(TaskData);

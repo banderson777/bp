@@ -152,6 +152,20 @@ void Test_BPNode_WakeupProcess_CommandRecvd(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/** Maintenance falls back to the shared tick without an extra OSAL object. */
+void Test_BPNode_MaintNotification(void)
+{
+    BPNode_AppData.SeparateMaint = false;
+    UtAssert_True(BPNode_MaintNotification() == &BPNode_AppData.ChildStartWorkNotif, "shared");
+    BPNode_WakeWorkers();
+    UtAssert_STUB_COUNT(BPNode_NotifSet, 1);
+    BPNode_AppData.SeparateMaint = true;
+    UtAssert_True(BPNode_MaintNotification() == &BPNode_AppData.MaintWorkNotif, "dedicated");
+    BPNode_WakeWorkers();
+    UtAssert_STUB_COUNT(BPNode_NotifSet, 3);
+    BPNode_AppData.SeparateMaint = false;
+}
+
 /* Test wakeup process when storage operations can be skipped */
 void Test_BPNode_WakeupProcess_NoStorOps(void)
 {
@@ -591,6 +605,7 @@ void UtTest_Setup(void)
     ADD_TEST(Test_BPNode_AppMain_CommandRecvd);
 
     ADD_TEST(Test_BPNode_WakeupProcess_CommandRecvd);
+    ADD_TEST(Test_BPNode_MaintNotification);
     ADD_TEST(Test_BPNode_WakeupProcess_NoStorOps);
     ADD_TEST(Test_BPNode_WakeupProcess_FailNCUpdate);
     ADD_TEST(Test_BPNode_WakeupProcess_NullBuf);

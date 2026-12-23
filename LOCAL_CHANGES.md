@@ -297,3 +297,19 @@ yields. No idle wait is added for contacts without recent traffic.
 
 See docs/wsl-ltp-cpu.md in the integration project for the worker,
 delayed-signal and paired throughput measurements.
+
+## Direct custody drain notifications
+
+In LTP-enabled missions, request an additional OSAL condition variable
+for maintenance before child startup. Committed drain notifications
+target maintenance alone. Normal scheduler, demo and custody submission
+wakes use BPNode_WakeWorkers so maintenance continues to see every
+regular tick. If the extra object is unavailable, all workers share the
+original notification. The task wait now reads the count while holding
+the wait lock, preserving error and timeout behavior. BPNode_NotifWait
+remains available to existing callers.
+
+Rebuild all BPNode objects together for the new application data layout.
+The app, task and notification suites exercise routing, fallback, count
+capture and timeouts. See docs/wsl-ltp-tail.md in the integration tree
+for the paired latency and CPU comparison.

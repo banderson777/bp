@@ -201,7 +201,7 @@ void Test_BPNode_TaskMain_Nominal(void)
 
     UtAssert_VOIDCALL(BPNode_TaskMain());
 
-    UtAssert_STUB_COUNT(BPNode_NotifWait, 1);
+    UtAssert_STUB_COUNT(BPNode_NotifWaitNext, 1);
     UtAssert_STUB_COUNT(BPNode_AduIn_TaskMain, 1);
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 2);
 }
@@ -219,7 +219,7 @@ void Test_BPNode_TaskMain_NoTaskData(void)
     UtAssert_VOIDCALL(BPNode_TaskMain());
 
     UtAssert_STUB_COUNT(CFE_ES_RunLoop, 0);
-    UtAssert_STUB_COUNT(BPNode_NotifWait, 0);
+    UtAssert_STUB_COUNT(BPNode_NotifWaitNext, 0);
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 2);
     UtAssert_STUB_COUNT(CFE_ES_WriteToSysLog, 1);
     UtAssert_STUB_COUNT(CFE_ES_ExitChildTask, 1);
@@ -242,7 +242,7 @@ void Test_BPNode_TaskMain_NoMainFunc(void)
     UtAssert_VOIDCALL(BPNode_TaskMain());
 
     UtAssert_STUB_COUNT(CFE_ES_RunLoop, 0);
-    UtAssert_STUB_COUNT(BPNode_NotifWait, 0);
+    UtAssert_STUB_COUNT(BPNode_NotifWaitNext, 0);
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 1);
     UtAssert_STUB_COUNT(CFE_ES_WriteToSysLog, 1);
     UtAssert_STUB_COUNT(CFE_ES_ExitChildTask, 1);
@@ -266,7 +266,7 @@ void Test_BPNode_TaskMain_InitErr(void)
     
     UtAssert_VOIDCALL(BPNode_TaskMain());
 
-    UtAssert_STUB_COUNT(BPNode_NotifWait, 0);
+    UtAssert_STUB_COUNT(BPNode_NotifWaitNext, 0);
     UtAssert_STUB_COUNT(BPNode_AduIn_TaskMain, 0);
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 1);
 }
@@ -286,7 +286,7 @@ void Test_BPNode_TaskMain_NoInitFunc(void)
     UtAssert_VOIDCALL(BPNode_TaskMain());
 
     UtAssert_STUB_COUNT(CFE_ES_RunLoop, 0);
-    UtAssert_STUB_COUNT(BPNode_NotifWait, 0);
+    UtAssert_STUB_COUNT(BPNode_NotifWaitNext, 0);
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 1);
     UtAssert_STUB_COUNT(CFE_ES_WriteToSysLog, 1);
     UtAssert_STUB_COUNT(CFE_ES_ExitChildTask, 1);
@@ -306,11 +306,11 @@ void Test_BPNode_TaskMain_Timeout(void)
 
     UT_SetDataBuffer(UT_KEY(CFE_ES_GetTaskID), &CfeTaskId, sizeof(CfeTaskId), false);
     UT_SetDeferredRetcode(UT_KEY(CFE_ES_RunLoop), 1, true);     /* Run once */
-    UT_SetDefaultReturnValue(UT_KEY(BPNode_NotifWait), OS_ERROR_TIMEOUT);
+    UT_SetDefaultReturnValue(UT_KEY(BPNode_NotifWaitNext), OS_ERROR_TIMEOUT);
 
     UtAssert_VOIDCALL(BPNode_TaskMain());
 
-    UtAssert_STUB_COUNT(BPNode_NotifWait, 1);
+    UtAssert_STUB_COUNT(BPNode_NotifWaitNext, 1);
     UtAssert_STUB_COUNT(BPNode_AduIn_TaskMain, 0);
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 2);
 }
@@ -328,11 +328,11 @@ void Test_BPNode_TaskMain_NotifErr(void)
     
     UT_SetDataBuffer(UT_KEY(CFE_ES_GetTaskID), &CfeTaskId, sizeof(CfeTaskId), false);
     UT_SetDeferredRetcode(UT_KEY(CFE_ES_RunLoop), 1, true);     /* Run once */
-    UT_SetDefaultReturnValue(UT_KEY(BPNode_NotifWait), OS_ERROR);
+    UT_SetDefaultReturnValue(UT_KEY(BPNode_NotifWaitNext), OS_ERROR);
 
     UtAssert_VOIDCALL(BPNode_TaskMain());
 
-    UtAssert_STUB_COUNT(BPNode_NotifWait, 1);
+    UtAssert_STUB_COUNT(BPNode_NotifWaitNext, 1);
     UtAssert_STUB_COUNT(BPNode_AduIn_TaskMain, 0);
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 3);
     BPNode_Test_Verify_Event(1, BPNODE_ADU_IN_NOTIF_ERR_EID, 

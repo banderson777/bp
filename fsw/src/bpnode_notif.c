@@ -117,13 +117,18 @@ OS_time_t OS_TimeFromRelativeMilliseconds(int32 relative_msec)
 /* Wait until notif is incremented */
 int32 BPNode_NotifWait(BPNode_Notif_t* Notif, uint32 OldCount, int32 TimeoutMs)
 {
+    return BPNode_NotifWaitNext(Notif, &OldCount, TimeoutMs);
+}
+
+int32 BPNode_NotifWaitNext(BPNode_Notif_t *Notif, uint32 *Count, int32 TimeoutMs)
+{
     OS_time_t AbsWaitTime;
     int32 OsStatus = OS_SUCCESS;
 
     /* Perform wait on the Notif availability */
     AbsWaitTime = OS_TimeFromRelativeMilliseconds(TimeoutMs);
     OS_CondVarLock(Notif->CondVar);
-    while (Notif->Count == OldCount)
+    while (Notif->Count == *Count)
     {
         OsStatus = OS_CondVarTimedWait(Notif->CondVar, &AbsWaitTime);
         /* Recheck the count on every wake, including spurious wakes.
@@ -133,6 +138,7 @@ int32 BPNode_NotifWait(BPNode_Notif_t* Notif, uint32 OldCount, int32 TimeoutMs)
             break;
         }
     }
+    if (OsStatus == OS_SUCCESS) *Count = Notif->Count;
     OS_CondVarUnlock(Notif->CondVar);
 
     return OsStatus;

@@ -160,7 +160,7 @@ CFE_Status_t BPNode_WakeupProcess(void)
     BPNode_DemoTick();
 #endif
     /* Tell child tasks to start processing */
-    BPNode_NotifSet(&BPNode_AppData.ChildStartWorkNotif);
+    BPNode_WakeWorkers();
 
     return Status;
 }
@@ -200,7 +200,7 @@ static bool BPNode_ReadWorkerSleep(uint32 *delay)
 /** Let maintenance reclaim committed rows without waiting for the next tick. */
 static void BPNode_NotifyDrained(void)
 {
-    BPNode_NotifSet(&BPNode_AppData.ChildStartWorkNotif);
+    BPNode_NotifSet(BPNode_MaintNotification());
 }
 #endif
 
@@ -383,6 +383,9 @@ CFE_Status_t BPNode_AppInit(void)
 #ifdef BPNODE_ENABLE_LTP
     /* Install the hint before starting workers. The normal maintenance
      * pass rechecks storage under its lock and remains the fallback. */
+    /* Fall back to the shared tick on missions without a spare condition variable. */
+    BPNode_AppData.SeparateMaint =
+        BPNode_NotifInit(&BPNode_AppData.MaintWorkNotif, "BP_MAINT_WORK") == OS_SUCCESS;
     BPNode_AppData.BplibInst.Ct.NotifyDrained = BPNode_NotifyDrained;
 #endif
 
@@ -579,6 +582,11 @@ void BPNode_AppExit(void)
     BPLib_BSL_SecurityClose();
 #endif
     /* Cleanup Notification */
+    if (BPNode_AppData.SeparateMaint)
+    {
+        BPNode_NotifDestroy(&BPNode_AppData.MaintWorkNotif);
+        BPNode_AppData.SeparateMaint = false;
+    }
     BPNode_NotifDestroy(&BPNode_AppData.ChildStartWorkNotif);
     BPNode_NotifDestroy(&BPNode_AppData.ChildTaskInitNotif);
     BPNode_NotifDestroy(&BPNode_AppData.ChildTaskExitNotif);

@@ -701,7 +701,7 @@ const char *BPNode_DemoNodeEid(void) { return node_eid; }
 static void wake_demo_workers(void)
 {
     BPNode_DemoTick();
-    BPNode_NotifSet(&BPNode_AppData.ChildStartWorkNotif);
+    BPNode_WakeWorkers();
 }
 
 /** Drive one configured neighbor contact and its bidirectional bundle queues from a cFS child
