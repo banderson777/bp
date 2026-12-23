@@ -8,8 +8,10 @@ CFE_Status_t BPNode_DemoStart(void);
  * Call from the BPNode scheduler task. A failed record stays at the head of
  * the queue for a later tick. */
 void BPNode_DemoTick(void);
+#ifdef BPNODE_LTP_OVERLAP_SYNC
 /** Join the optional LTP file sync helper after child shutdown. */
 void BPNode_DemoStopSync(void);
+#endif
 const char *BPNode_DemoNodeEid(void);
 BPLib_Status_t BPNode_DemoWire(bool outgoing, void *data, size_t capacity, size_t *size);
 BPLib_Status_t BPNode_DemoCommitReport(void *data, size_t size);

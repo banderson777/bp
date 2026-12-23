@@ -580,7 +580,9 @@ void BPNode_AppExit(void)
 #ifdef BPNODE_ENABLE_FIVE_NODE_DEMO
     /* Forced app deletion can bypass the normal run-loop exit. Close is idempotent. */
     BPLib_BSL_SecurityClose();
+#ifdef BPNODE_LTP_OVERLAP_SYNC
     BPNode_DemoStopSync();
+#endif
 #endif
     /* Cleanup Notification */
     if (BPNode_AppData.SeparateMaint)

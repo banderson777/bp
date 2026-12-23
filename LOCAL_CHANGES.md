@@ -338,3 +338,9 @@ The first implementation started a thread per record. Reuse avoids
 repeated creation, duplication and join costs. App exit blocks late
 starts and joins the helper. The integration delivery regression injects
 sync and thread failures, checks replay and exercises repeated shutdown.
+
+The LTP demo keeps serial synchronization by default. Build with
+`BPNODE_LTP_OVERLAP_SYNC=ON` alongside the demo and LTP options to
+test the worker. Overlap can increase directory sync latency, and the
+WSL trial showed lower aggregate Rust-to-C goodput despite a small
+median improvement. Check both measures on the target storage.

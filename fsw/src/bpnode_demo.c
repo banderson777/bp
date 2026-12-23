@@ -1052,7 +1052,7 @@ static int archive_video(uint32_t file_number, uint32_t first_segment, uint32_t 
     return result;
 }
 
-
+#ifdef BPNODE_LTP_OVERLAP_SYNC
 /* The demo delivers under file_lock. There can be only one outstanding
  * output sync. The helper borrows the descriptor until it signals completion,
  * never accesses payload memory, and never acquires file_lock. */
@@ -1161,6 +1161,8 @@ static int deliver_single(const char *receipt, const char *output, const uint8_t
     if (result || rename(temporary, output)) return -1;
     return sync_dir("output");
 }
+#endif
+
 /* Accept one authenticated, borrowed ADU while file_lock is held.
  * Retain data records for replay and sync any completed output before returning
  * success. An archive request can fail until its segments arrive; run EOF validates
@@ -1217,6 +1219,7 @@ static int deliver(const uint8_t *data, size_t length)
         if (read_file(path, previous, sizeof(previous), &previous_length) || previous_length != length ||
             memcmp(data, previous, length)) return -1;
     }
+#ifdef BPNODE_LTP_OVERLAP_SYNC
     else
     {
         if (errno != ENOENT) return -1;
@@ -1230,6 +1233,9 @@ static int deliver(const uint8_t *data, size_t length)
         }
         if (replace_file(path, data, length)) return -1;
     }
+#else
+    else if (errno != ENOENT || replace_file(path, data, length)) return -1;
+#endif
     /* Multipart assembly may return early while parts are missing. Only
      * a single-part segment always reaches the barrier in persist_segment
      * before success, including when retrying an existing receipt. */
