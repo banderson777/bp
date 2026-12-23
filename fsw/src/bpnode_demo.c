@@ -1128,29 +1128,41 @@ void BPNode_DemoStopSync(void)
     pthread_mutex_unlock(&file_lock);
 }
 
-/* Single-part, first delivery, with file_lock held. Stage the authenticated
- * payload alongside the receipt. Both files must be durable and the receipt
- * must match before publishing the output. */
+/* Stage both files before issuing either sync. Do not open an old
+ * temporary inode for writing, even on retry after a crash. */
+static FILE *stage_single(const char *path, char *temporary, size_t capacity,
+                          const uint8_t *data, size_t length)
+{
+    int n = snprintf(temporary, capacity, "%s.tmp", path);
+    if (n < 0 || (size_t)n >= capacity) return NULL;
+    if (unlink(temporary) && errno != ENOENT) return NULL;
+    int fd = open(temporary, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
+    if (fd < 0) return NULL;
+    FILE *file = fdopen(fd, "wb");
+    if (!file) { close(fd); return NULL; }
+    if (fwrite(data, 1, length, file) != length || fflush(file))
+    {
+        fclose(file);
+        return NULL;
+    }
+    return file;
+}
+
+/* First single-part LTP delivery with file_lock held. Keep the receipt
+ * rename behind its file barrier and output behind both file barriers
+ * and the receipt directory barrier, including on helper failure. */
 static int deliver_single(const char *receipt, const char *output, const uint8_t *data,
                           size_t length, uint8_t *previous, size_t capacity)
 {
-    char temporary[144];
-    if (snprintf(temporary, sizeof(temporary), "%s.tmp", output) >= (int)sizeof(temporary)) return -1;
-    /* A failed attempt can leave a stale temporary file. Never follow it
-     * or truncate an unrelated inode when staging the output. */
-    if (unlink(temporary) && errno != ENOENT) return -1;
-    int fd = open(temporary, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
-    if (fd < 0) return -1;
-    FILE *file = fdopen(fd, "wb");
-    if (!file) { close(fd); return -1; }
-    if (fwrite(data + 40, 1, length - 40, file) != length - 40 || fflush(file))
-    {
-        fclose(file);
-        return -1;
-    }
-
+    char temporary[144], pending[144];
+    FILE *file = stage_single(output, temporary, sizeof(temporary), data + 40, length - 40);
+    if (!file) return -1;
+    FILE *record = stage_single(receipt, pending, sizeof(pending), data, length);
+    if (!record) { fclose(file); return -1; }
     bool started = begin_output_sync(fileno(file));
-    int result = replace_file(receipt, data, length);
+    int result = fsync(fileno(record));
+    if (fclose(record)) result = -1;
+    if (!result && rename(pending, receipt)) result = -1;
     size_t actual;
     if (!result && (read_file(receipt, previous, capacity, &actual) ||
                     actual != length || memcmp(previous, data, length))) result = -1;

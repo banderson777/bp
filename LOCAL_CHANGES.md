@@ -344,3 +344,14 @@ The LTP demo keeps serial synchronization by default. Build with
 test the worker. Overlap can increase directory sync latency, and the
 WSL trial showed lower aggregate Rust-to-C goodput despite a small
 median improvement. Check both measures on the target storage.
+
+## Stage both files for the optional LTP worker
+
+Write and flush both temporary siblings before requesting either file
+sync. Open both exclusively after unlinking a stale temporary name.
+A staging failure reaches neither the worker nor a final rename.
+The caller still waits for an active worker on all errors. Both file
+and directory syncs remain mandatory. The XFS results support keeping
+this option off by default. The change improved throughput against
+serial delivery in the pooled run but lost slightly against the old
+worker in a direct comparison.
