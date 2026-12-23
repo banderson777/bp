@@ -1052,6 +1052,59 @@ static int archive_video(uint32_t file_number, uint32_t first_segment, uint32_t 
     return result;
 }
 
+
+/* This helper owns only a duplicate descriptor. It never touches the
+ * caller's stack, cFS state or the final file name. */
+static void *sync_output_file(void *arg)
+{
+    int fd = (int)(intptr_t)arg;
+    int failed = fsync(fd) != 0;
+    if (close(fd)) failed = 1;
+    return (void *)(intptr_t)failed;
+}
+
+/* Single-part, first delivery, with file_lock held. Stage the authenticated
+ * payload alongside the receipt. Both files must be durable and the receipt
+ * must match before publishing the output. */
+static int deliver_single(const char *receipt, const char *output, const uint8_t *data,
+                          size_t length, uint8_t *previous, size_t capacity)
+{
+    char temporary[144];
+    if (snprintf(temporary, sizeof(temporary), "%s.tmp", output) >= (int)sizeof(temporary)) return -1;
+    /* A failed attempt can leave a stale temporary file. Never follow it
+     * or truncate an unrelated inode when staging the output. */
+    if (unlink(temporary) && errno != ENOENT) return -1;
+    int fd = open(temporary, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
+    if (fd < 0) return -1;
+    FILE *file = fdopen(fd, "wb");
+    if (!file) { close(fd); return -1; }
+    if (fwrite(data + 40, 1, length - 40, file) != length - 40 || fflush(file))
+    {
+        fclose(file);
+        return -1;
+    }
+
+    /* At most one helper per serialized delivery. Descriptor or thread
+     * exhaustion falls back to synchronous I/O on the original file. */
+    pthread_t worker;
+    int copy = fcntl(fileno(file), F_DUPFD_CLOEXEC, 0);
+    bool started = copy >= 0 && pthread_create(&worker, NULL, sync_output_file, (void *)(intptr_t)copy) == 0;
+    if (!started && copy >= 0) close(copy);
+    int result = replace_file(receipt, data, length);
+    size_t actual;
+    if (!result && (read_file(receipt, previous, capacity, &actual) ||
+                    actual != length || memcmp(previous, data, length))) result = -1;
+    if (!result && sync_dir("receipts")) result = -1;
+    if (started)
+    {
+        void *status;
+        if (pthread_join(worker, &status) || status) result = -1;
+    }
+    else if (fsync(fileno(file))) result = -1;
+    if (fclose(file)) result = -1;
+    if (result || rename(temporary, output)) return -1;
+    return sync_dir("output");
+}
 /* Accept one authenticated, borrowed ADU while file_lock is held.
  * Retain data records for replay and sync any completed output before returning
  * success. An archive request can fail until its segments arrive; run EOF validates
@@ -1108,7 +1161,19 @@ static int deliver(const uint8_t *data, size_t length)
         if (read_file(path, previous, sizeof(previous), &previous_length) || previous_length != length ||
             memcmp(data, previous, length)) return -1;
     }
-    else if (errno != ENOENT || replace_file(path, data, length)) return -1;
+    else
+    {
+        if (errno != ENOENT) return -1;
+        if (count == 1 && length <= sizeof(previous) && getenv("BPNODE_DEMO_LTP"))
+        {
+            char output[128];
+            snprintf(output, sizeof(output), "output/ground-%06u.ts", seg);
+            struct stat info;
+            if (lstat(output, &info) && errno == ENOENT)
+                return deliver_single(path, output, data, length, previous, sizeof(previous));
+        }
+        if (replace_file(path, data, length)) return -1;
+    }
     /* Multipart assembly may return early while parts are missing. Only
      * a single-part segment always reaches the barrier in persist_segment
      * before success, including when retrying an existing receipt. */
