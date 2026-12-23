@@ -902,14 +902,33 @@ void BPNode_DemoTick(void)
 static uint32_t get32(const uint8_t *p)
 { return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3]; }
 
+/* Verify an existing file without a second record-sized stack allocation.
+ * The caller checks for trailing data, stream errors and close failures. */
+static int compare_published(FILE *file, const uint8_t *expected, size_t length)
+{
+    uint8_t block[1024];
+    while (length)
+    {
+        size_t n = length < sizeof(block) ? length : sizeof(block);
+        if (fread(block, 1, n, file) != n || memcmp(block, expected, n)) return -1;
+        expected += n;
+        length -= n;
+    }
+    return 0;
+}
+
 /* Shared receipt validation and segment publication for data and EOF replay.
  * Use the caller's scratch buffer rather than nesting another chunk-sized frame. */
 static int persist_segment(uint32_t seg, uint32_t count, uint32_t segments,
-                           uint8_t *previous, size_t capacity, bool require_all)
+                           uint8_t *previous, size_t capacity, size_t first_length)
 {
     char path[128];
-    size_t previous_length;
-    for (uint32_t i = 0; i < count; ++i)
+    /* At EOF the caller has already read part zero under file_lock to
+     * discover the count. Validate those same bytes in the common loop.
+     * Missing parts are errors at EOF, so no preliminary access pass. */
+    bool require_all = first_length != 0;
+    size_t previous_length = first_length;
+    for (uint32_t i = 0; !require_all && count > 1 && i < count; ++i)
     {
         snprintf(path, sizeof(path), "receipts/%06u-%05u.adu", seg, i);
         if (access(path, R_OK)) return errno == ENOENT && !require_all ? 0 : -1;
@@ -932,7 +951,8 @@ static int persist_segment(uint32_t seg, uint32_t count, uint32_t segments,
     for (uint32_t i = 0; i < count && !result; ++i)
     {
         snprintf(path, sizeof(path), "receipts/%06u-%05u.adu", seg, i);
-        if (read_file(path, previous, capacity, &previous_length) || previous_length < 40 ||
+        if (((i != 0 || !require_all) && read_file(path, previous, capacity, &previous_length)) ||
+            previous_length < 40 || previous_length > capacity ||
             memcmp(previous, "BPD1", 4) || memcmp(previous + 4, session, 16) ||
             get32(previous + 20) != seg || get32(previous + 24) != i ||
             get32(previous + 28) != count ||
@@ -940,9 +960,7 @@ static int persist_segment(uint32_t seg, uint32_t count, uint32_t segments,
             get32(previous + 36) != previous_length - 40) result = -1;
         else if (published)
         {
-            /* stdio buffers this comparison; avoid another chunk-sized stack buffer. */
-            for (size_t offset = 40; offset < previous_length && !result; ++offset)
-                if (fgetc(file) != previous[offset]) result = -1;
+            result = compare_published(file, previous + 40, previous_length - 40);
         }
         else if (fwrite(previous + 40, 1, previous_length - 40, file) != previous_length - 40) result = -1;
     }
@@ -1004,8 +1022,7 @@ static int archive_video(uint32_t file_number, uint32_t first_segment, uint32_t 
         {
             if (published)
             {
-                for (size_t offset = 0; offset < length; ++offset)
-                    if (fgetc(archive) != buffer[offset]) { result = -1; break; }
+                result = compare_published(archive, buffer, length);
             }
             else if (fwrite(buffer, 1, length, archive) != length) result = -1;
         }
@@ -1051,15 +1068,11 @@ static int deliver(const uint8_t *data, size_t length)
         for (uint32_t i = 0; i < segments; ++i)
         {
             snprintf(path, sizeof(path), "receipts/%06u-%05u.adu", i, 0u);
-            if (read_file(path, previous, sizeof(previous), &previous_length) || previous_length < 40 ||
-                memcmp(previous, "BPD1", 4) || memcmp(previous + 4, session, 16) ||
-                get32(previous + 20) != i || get32(previous + 24) != 0 ||
-                (get32(previous + 32) != segments && get32(previous + 32) != 0) ||
-                get32(previous + 36) != previous_length - 40)
+            if (read_file(path, previous, sizeof(previous), &previous_length) || previous_length < 40)
                 return -1;
             uint32_t parts = get32(previous + 28);
             if (!parts || parts > 65536 ||
-                persist_segment(i, parts, segments, previous, sizeof(previous), true)) return -1;
+                persist_segment(i, parts, segments, previous, sizeof(previous), previous_length)) return -1;
         }
         /* Rebuilt files were individually flushed and synced above. Order
          * every rename before publishing or reaccepting the completion marker.
@@ -1087,7 +1100,7 @@ static int deliver(const uint8_t *data, size_t length)
         if (sync_dir("receipts")) return -1;
     }
     else if (errno != ENOENT || write_file(path, data, length, "receipts")) return -1;
-    return persist_segment(seg, count, segments, previous, sizeof(previous), false);
+    return persist_segment(seg, count, segments, previous, sizeof(previous), 0);
 }
 
 #if defined(BPNODE_ENABLE_EPP) || defined(BPNODE_ENABLE_LTP)

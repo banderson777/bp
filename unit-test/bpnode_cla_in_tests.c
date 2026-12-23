@@ -576,12 +576,15 @@ void Test_BPNode_ClaIn_TaskMain_LtpIdle(void)
     UtAssert_VOIDCALL(BPNode_ClaIn_TaskMain(0));
     UtAssert_STUB_COUNT(BPNode_LtpReceive, 1);
     UtAssert_STUB_COUNT(OS_TaskDelay, 0);
+    UtAssert_STUB_COUNT(BPLib_CT_FlushIdleLtp, 0);
+    UtAssert_STUB_COUNT(BPNode_NotifSet, 0);
 }
 
-void Test_BPNode_ClaIn_TaskMain_LtpBurst(void)
+static void CheckLtpBurst(bool Submitted)
 {
     BPLib_CLA_ContactRunState_t state = BPLIB_CLA_STARTED;
     size_t size = 100;
+    UT_SetDefaultReturnValue(UT_KEY(BPLib_CT_FlushIdleLtp), Submitted);
     BPNode_AppData.BplibInst.ContCtxt[0].Config.CLAType = BPLib_LTP_CLA;
     BPNode_AppData.BplibInst.ContCtxt[0].Config.IngressBitsPerCycle = 80000;
     UT_SetDataBuffer(UT_KEY(BPLib_CLA_GetContactRunState), &state, sizeof(state), false);
@@ -591,6 +594,18 @@ void Test_BPNode_ClaIn_TaskMain_LtpBurst(void)
     UtAssert_VOIDCALL(BPNode_ClaIn_TaskMain(0));
     UtAssert_STUB_COUNT(OS_TaskDelay, BPNODE_LTP_BURST_RECHECKS);
     UtAssert_STUB_COUNT(BPNode_LtpReceive, 2 + BPNODE_LTP_BURST_RECHECKS);
+    UtAssert_STUB_COUNT(BPLib_CT_FlushIdleLtp, BPNODE_LTP_BURST_RECHECKS ? 1 : 0);
+    UtAssert_STUB_COUNT(BPNode_NotifSet, (Submitted && BPNODE_LTP_BURST_RECHECKS) ? 1 : 0);
+}
+
+void Test_BPNode_ClaIn_TaskMain_LtpBurst(void)
+{
+    CheckLtpBurst(true);
+}
+
+void Test_BPNode_ClaIn_TaskMain_LtpNoSignal(void)
+{
+    CheckLtpBurst(false);
 }
 #endif
 
@@ -1019,6 +1034,7 @@ void UtTest_Setup(void)
 #ifdef BPNODE_ENABLE_LTP
     ADD_TEST(Test_BPNode_ClaIn_TaskMain_LtpIdle);
     ADD_TEST(Test_BPNode_ClaIn_TaskMain_LtpBurst);
+    ADD_TEST(Test_BPNode_ClaIn_TaskMain_LtpNoSignal);
 #endif
     ADD_TEST(Test_BPNode_ClaIn_ProcessBundleInput_LtpNom);
     ADD_TEST(Test_BPNode_ClaIn_ProcessBundleInput_EppNom);

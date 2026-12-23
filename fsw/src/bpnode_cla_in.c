@@ -187,7 +187,9 @@ void BPNode_ClaIn_TaskMain(uint32 ContactId)
         uint32 BurstLimit = TcpclBurst ? BPNODE_TCPCLA_BURST_RECHECKS : 0;
         BPLib_Status_t IdleStatus = BPLIB_CLA_TIMEOUT;
 #ifdef BPNODE_ENABLE_LTP
-        if (BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.CLAType == BPLib_LTP_CLA)
+        const bool IsLtp = BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.CLAType == BPLib_LTP_CLA;
+        bool LtpBurst = false;
+        if (IsLtp)
         {
             /* Signed custody signals arrive in independent reverse sessions.
              * Keep that induct responsive while the other end awaits a report. */
@@ -206,6 +208,9 @@ void BPNode_ClaIn_TaskMain(uint32 ContactId)
             {
                 BPNode_AppData.ClaInData[ContactId].BitsIngressed += (BundleSize * BPNODE_BITS_PER_BYTE);
                 Rechecks = BundleSize > 0 ? BurstLimit : 0;
+#ifdef BPNODE_ENABLE_LTP
+                LtpBurst = IsLtp && Rechecks > 0;
+#endif
             }
             else if (Status == IdleStatus && BundleSize == 0 && Rechecks > 0)
             {
@@ -218,6 +223,16 @@ void BPNode_ClaIn_TaskMain(uint32 ContactId)
                     Status = BPLIB_SUCCESS;
                 }
             }
+#ifdef BPNODE_ENABLE_LTP
+            else if (LtpBurst && Status == BPLIB_TIMEOUT && BundleSize == 0 &&
+                     BPLib_CT_FlushIdleLtp(&BPNode_AppData.BplibInst, ContactId))
+            {
+                /* One final empty poll after the bounded rechecks. Wake
+                 * egress only after a successful job submission. Normal
+                 * maintenance still handles late commits and retries. */
+                BPNode_NotifSet(&BPNode_AppData.ChildStartWorkNotif);
+            }
+#endif
         }
 
         #ifdef BPNODE_INCLUDE_PERFORMANCE_DEBUGS

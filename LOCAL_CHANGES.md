@@ -221,3 +221,24 @@ detects accidental damage and does not authenticate the history file.
 This change requires a BPLib build with the CT ObserveOffer callback
 and retired-pair history. See docs/wsl-custody-replay.md in the integration
 repository for regression evidence.
+
+## Durable file delivery and LTP custody scheduling
+
+At EOF, the file sink validates the already loaded first receipt in
+the same loop as the remaining parts under file_lock. It skips redundant
+existence probes and compares existing segments and video archives in
+blocks of up to 1 KiB. Replay still checks every byte, exact length,
+stream and close errors. File and directory synchronization remain in
+the acceptance path. Missing multipart data may still arrive later,
+but EOF requires every part.
+
+After nonempty LTP input and all bounded empty rechecks, the final
+empty timeout gives BPLib a chance to submit pending custody signals
+for that contact. Only successful submission triggers a shared child
+notification. The ordinary timed maintenance path continues to run.
+A zero recheck budget disables this optimization. LTP builds require
+BPLib with BPLib_CT_FlushIdleLtp (4e2e4b67 or later).
+
+The CLA input tests cover idle, submitted and deferred cases. See
+docs/wsl-ltp-admission.md in the integration repository for replay,
+durability, retry and single-hop test results.
