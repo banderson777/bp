@@ -242,3 +242,20 @@ BPLib with BPLib_CT_FlushIdleLtp (4e2e4b67 or later).
 The CLA input tests cover idle, submitted and deferred cases. See
 docs/wsl-ltp-admission.md in the integration repository for replay,
 durability, retry and single-hop test results.
+
+## Single-part file publication and directory sync ordering
+
+For a single-part demo record, sync the temporary receipt and rename
+it, then validate it and stage the output file before syncing the
+receipts directory. A filesystem can include the receipt rename in
+the output file's journal commit. The explicit receipt directory
+barrier still has to succeed before the output rename. The output
+directory sync must then succeed before delivery returns success.
+
+All four sync calls remain on a new single-part delivery. Replay
+rechecks existing bytes and repeats directory barriers. Multipart
+receipts retain the immediate barrier because delivery can succeed
+with parts still outstanding. EOF validates from synced receipts.
+Other write_file users retain their immediate directory sync.
+See docs/wsl-ltp-barriers.md in the integration repository for the
+failure injection tests and comparison on WSL.

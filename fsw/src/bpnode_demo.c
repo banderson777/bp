@@ -170,9 +170,9 @@ static int sync_dir(const char *path)
     if (close(fd)) result = -1;
     return result;
 }
-/** Write and sync a temporary sibling, rename it into place, then sync the containing
- * directory. Callers serialize updates to a given path. */
-static int write_file(const char *path, const void *data, size_t length, const char *directory)
+/** Sync a temporary sibling and rename it. The caller must serialize
+ * updates and sync the parent directory before accepting the record. */
+static int replace_file(const char *path, const void *data, size_t length)
 {
     char temporary[256];
     if (snprintf(temporary, sizeof(temporary), "%s.tmp", path) >= (int)sizeof(temporary)) return -1;
@@ -189,8 +189,14 @@ static int write_file(const char *path, const void *data, size_t length, const c
     int result = fwrite(data, 1, length, file) != length || fflush(file) || fsync(fileno(file)) ? -1 : 0;
     if (fclose(file)) result = -1;
     if (!result && rename(temporary, path)) result = -1;
-    if (!result) result = sync_dir(directory);
     return result;
+}
+
+/** Publish one durable file, including the directory entry. */
+static int write_file(const char *path, const void *data, size_t length, const char *directory)
+{
+    if (replace_file(path, data, length)) return -1;
+    return sync_dir(directory);
 }
 
 #ifdef BPNODE_PQ
@@ -970,6 +976,11 @@ static int persist_segment(uint32_t seg, uint32_t count, uint32_t segments,
     }
     else if (fflush(file) || fsync(fileno(file))) result = -1;
     if (fclose(file)) result = -1;
+    /* Single-part delivery stages the output before this barrier so the
+     * filesystem can commit receipt metadata with the output file sync.
+     * Never publish output until the receipt rename is durable. Retry on
+     * replay even if the output was already present. EOF syncs up front. */
+    if (!require_all && count == 1 && sync_dir("receipts")) result = -1;
     if (!published && !result && rename(temporary, output)) result = -1;
     /* Each data ADU needs a directory barrier before acceptance, even on
      * replay. EOF validates the whole set while holding file_lock and does
@@ -1096,10 +1107,12 @@ static int deliver(const uint8_t *data, size_t length)
     {
         if (read_file(path, previous, sizeof(previous), &previous_length) || previous_length != length ||
             memcmp(data, previous, length)) return -1;
-        /* Retry the durability boundary even when this receipt already exists. */
-        if (sync_dir("receipts")) return -1;
     }
-    else if (errno != ENOENT || write_file(path, data, length, "receipts")) return -1;
+    else if (errno != ENOENT || replace_file(path, data, length)) return -1;
+    /* Multipart assembly may return early while parts are missing. Only
+     * a single-part segment always reaches the barrier in persist_segment
+     * before success, including when retrying an existing receipt. */
+    if (count != 1 && sync_dir("receipts")) return -1;
     return persist_segment(seg, count, segments, previous, sizeof(previous), 0);
 }
 
