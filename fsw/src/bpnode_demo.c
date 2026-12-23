@@ -1053,14 +1053,79 @@ static int archive_video(uint32_t file_number, uint32_t first_segment, uint32_t 
 }
 
 
-/* This helper owns only a duplicate descriptor. It never touches the
- * caller's stack, cFS state or the final file name. */
-static void *sync_output_file(void *arg)
+/* The demo delivers under file_lock. There can be only one outstanding
+ * output sync. The helper borrows the descriptor until it signals completion,
+ * never accesses payload memory, and never acquires file_lock. */
+static struct
 {
-    int fd = (int)(intptr_t)arg;
-    int failed = fsync(fd) != 0;
-    if (close(fd)) failed = 1;
-    return (void *)(intptr_t)failed;
+    pthread_mutex_t lock;
+    pthread_cond_t changed;
+    pthread_t thread;
+    bool started, stop;
+    int fd, result;
+} output_sync = {.lock = PTHREAD_MUTEX_INITIALIZER, .changed = PTHREAD_COND_INITIALIZER, .fd = -1};
+
+static void *sync_output_file(void *unused)
+{
+    (void)unused;
+    pthread_mutex_lock(&output_sync.lock);
+    for (;;)
+    {
+        while (output_sync.fd < 0 && !output_sync.stop)
+            pthread_cond_wait(&output_sync.changed, &output_sync.lock);
+        if (output_sync.stop) break;
+        int fd = output_sync.fd;
+        pthread_mutex_unlock(&output_sync.lock);
+        int result = fsync(fd);
+        pthread_mutex_lock(&output_sync.lock);
+        output_sync.result = result;
+        output_sync.fd = -1;
+        pthread_cond_signal(&output_sync.changed);
+    }
+    pthread_mutex_unlock(&output_sync.lock);
+    return NULL;
+}
+
+/* Start lazily. If no helper is available the caller syncs the file. */
+static bool begin_output_sync(int fd)
+{
+    if (!output_sync.started)
+    {
+        if (output_sync.stop || pthread_create(&output_sync.thread, NULL, sync_output_file, NULL))
+            return false;
+        output_sync.started = true;
+    }
+    pthread_mutex_lock(&output_sync.lock);
+    output_sync.fd = fd;
+    pthread_cond_signal(&output_sync.changed);
+    pthread_mutex_unlock(&output_sync.lock);
+    return true;
+}
+
+static int finish_output_sync(void)
+{
+    pthread_mutex_lock(&output_sync.lock);
+    while (output_sync.fd >= 0)
+        pthread_cond_wait(&output_sync.changed, &output_sync.lock);
+    int result = output_sync.result;
+    pthread_mutex_unlock(&output_sync.lock);
+    return result;
+}
+
+/* Serialize shutdown with delivery and prevent late starts. */
+void BPNode_DemoStopSync(void)
+{
+    pthread_mutex_lock(&file_lock);
+    pthread_mutex_lock(&output_sync.lock);
+    output_sync.stop = true;
+    pthread_cond_signal(&output_sync.changed);
+    pthread_mutex_unlock(&output_sync.lock);
+    if (output_sync.started)
+    {
+        pthread_join(output_sync.thread, NULL);
+        output_sync.started = false;
+    }
+    pthread_mutex_unlock(&file_lock);
 }
 
 /* Single-part, first delivery, with file_lock held. Stage the authenticated
@@ -1084,23 +1149,14 @@ static int deliver_single(const char *receipt, const char *output, const uint8_t
         return -1;
     }
 
-    /* At most one helper per serialized delivery. Descriptor or thread
-     * exhaustion falls back to synchronous I/O on the original file. */
-    pthread_t worker;
-    int copy = fcntl(fileno(file), F_DUPFD_CLOEXEC, 0);
-    bool started = copy >= 0 && pthread_create(&worker, NULL, sync_output_file, (void *)(intptr_t)copy) == 0;
-    if (!started && copy >= 0) close(copy);
+    bool started = begin_output_sync(fileno(file));
     int result = replace_file(receipt, data, length);
     size_t actual;
     if (!result && (read_file(receipt, previous, capacity, &actual) ||
                     actual != length || memcmp(previous, data, length))) result = -1;
     if (!result && sync_dir("receipts")) result = -1;
-    if (started)
-    {
-        void *status;
-        if (pthread_join(worker, &status) || status) result = -1;
-    }
-    else if (fsync(fileno(file))) result = -1;
+    /* Even a failed receipt must wait before closing the borrowed fd. */
+    if (started ? finish_output_sync() : fsync(fileno(file))) result = -1;
     if (fclose(file)) result = -1;
     if (result || rename(temporary, output)) return -1;
     return sync_dir("output");

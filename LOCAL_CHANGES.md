@@ -322,3 +322,19 @@ budget if a recent send still qualifies. Neither a send nor a burst
 refills that budget. With default settings and one-millisecond stub
 wakes, the regression consumes one reply unit, twelve burst units and
 the remaining 24 reply units. It submits one flush notification.
+
+## Overlap LTP output sync and receipt processing
+
+For new single-part demo deliveries, one lazy pthread syncs the staged
+output while the caller writes and verifies the retained receipt. The
+delivery lock serializes jobs. Only the delivery thread closes the file,
+and only after the worker signals completion, including on receipt errors.
+The receipt directory must sync before publication and the output
+directory before success. A failed helper start falls back to an inline
+file sync. Existing outputs, replay, multipart assembly and EOF retain
+the common validation path.
+
+The first implementation started a thread per record. Reuse avoids
+repeated creation, duplication and join costs. App exit blocks late
+starts and joins the helper. The integration delivery regression injects
+sync and thread failures, checks replay and exercises repeated shutdown.

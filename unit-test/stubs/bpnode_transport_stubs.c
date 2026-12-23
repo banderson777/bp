@@ -33,6 +33,9 @@ CFE_Status_t BPNode_DemoConfigure(void) { return UT_DEFAULT_IMPL(BPNode_DemoConf
 /** Inject the result of starting the optional lab workers. */
 CFE_Status_t BPNode_DemoStart(void) { return UT_DEFAULT_IMPL(BPNode_DemoStart); }
 
+/** Count demo file helper shutdowns. */
+void BPNode_DemoStopSync(void) { (void)UT_DEFAULT_IMPL(BPNode_DemoStopSync); }
+
 /** Count scheduler ticks without submitting live data. */
 void BPNode_DemoTick(void) { (void)UT_DEFAULT_IMPL(BPNode_DemoTick); }
 
