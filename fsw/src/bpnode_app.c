@@ -196,6 +196,14 @@ static bool BPNode_ReadWorkerSleep(uint32 *delay)
     return true;
 }
 
+#ifdef BPNODE_ENABLE_LTP
+/** Let maintenance reclaim committed rows without waiting for the next tick. */
+static void BPNode_NotifyDrained(void)
+{
+    BPNode_NotifSet(&BPNode_AppData.ChildStartWorkNotif);
+}
+#endif
+
 CFE_Status_t BPNode_AppInit(void)
 {
     CFE_Status_t   Status;
@@ -371,6 +379,12 @@ CFE_Status_t BPNode_AppInit(void)
                     OsStatus);
         return OsStatus;
     }
+
+#ifdef BPNODE_ENABLE_LTP
+    /* Install the hint before starting workers. The normal maintenance
+     * pass rechecks storage under its lock and remains the fallback. */
+    BPNode_AppData.BplibInst.Ct.NotifyDrained = BPNode_NotifyDrained;
+#endif
 
     /* Create ADU In child tasks */
     Status = BPNode_AduInCreateTasks();

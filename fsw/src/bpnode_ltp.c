@@ -21,6 +21,7 @@ static struct
 {
     BP_LtpRx *rx;
     uint64_t generation;
+    int64_t last_send_ms;
     uint64_t engine;
     BP_LtpOptions options;
     bool paused;
@@ -82,6 +83,7 @@ void BPNode_LtpSetAvailable(uint32 id, bool available)
     if (id >= BPLIB_MAX_NUM_CONTACTS) return;
     pthread_mutex_lock(&lifecycle);
     contacts[id].paused = !available;
+    if (!available) contacts[id].last_send_ms = -1;
     BP_LtpAvailable(contacts[id].rx, available);
     pthread_mutex_unlock(&lifecycle);
 }
@@ -152,6 +154,7 @@ BPLib_Status_t BPNode_LtpStart(uint32 id)
             contacts[id].rx = NULL;
         }
         contacts[id].paused = false;
+        contacts[id].last_send_ms = -1;
         contacts[id].options = policy;
         contacts[id].engine = local;
     }
@@ -167,6 +170,18 @@ void BPNode_LtpStop(uint32 id)
     contacts[id].rx = NULL;
     ++contacts[id].generation;
     pthread_mutex_unlock(&lifecycle);
+}
+
+bool BPNode_LtpExpectReply(uint32 id)
+{
+    if (id >= BPLIB_MAX_NUM_CONTACTS) return false;
+    pthread_mutex_lock(&lifecycle);
+    int64_t last = contacts[id].last_send_ms;
+    int64_t now = BPLib_TIME_GetMonotonicTime();
+    bool recent = contacts[id].rx && !contacts[id].paused && last >= 0 &&
+                  now >= last && now - last < BPNODE_LTP_REPLY_RECHECKS;
+    pthread_mutex_unlock(&lifecycle);
+    return recent;
 }
 
 BPLib_Status_t BPNode_LtpReceive(uint32 id, size_t *size)
@@ -227,6 +242,16 @@ BPLib_Status_t BPNode_LtpSend(uint32 id, const void *wire, size_t size)
         size = length;
     }
 #endif
-    return BP_LtpTransfer(epp, cfg->ClaOutAddr, cfg->ClaOutPort, local, wire, size,
-                          &policy, gate, &owner) == 0 ? BPLIB_SUCCESS : BPLIB_CLA_IO_ERROR;
+    if (BP_LtpTransfer(epp, cfg->ClaOutAddr, cfg->ClaOutPort, local, wire, size,
+                       &policy, gate, &owner) != 0) return BPLIB_CLA_IO_ERROR;
+
+    /* Hint only. A successful LTP report cannot authorize BP release. */
+    if (cfg->RetransmitTimeout > 0 && cfg->RetransmitTimeout <= 1000)
+    {
+        pthread_mutex_lock(&lifecycle);
+        if (contacts[id].generation == owner.generation && !contacts[id].paused)
+            contacts[id].last_send_ms = BPLib_TIME_GetMonotonicTime();
+        pthread_mutex_unlock(&lifecycle);
+    }
+    return BPLIB_SUCCESS;
 }

@@ -11,6 +11,12 @@ BPLib_Status_t BPNode_LtpStart(uint32 id);
 void BPNode_LtpSetAvailable(uint32 id, bool available);
 /** Close the receiver and discard volatile link state. Safe on repeated teardown. */
 void BPNode_LtpStop(uint32 id);
+/* Bound reverse-path waits in one-millisecond slices after a send. */
+#ifndef BPNODE_LTP_REPLY_RECHECKS
+#define BPNODE_LTP_REPLY_RECHECKS 25u
+#endif
+/** True during the short reply window for a live, unpaused contact. */
+bool BPNode_LtpExpectReply(uint32 id);
 /** Poll a bounded batch up to one block and report reception only after BPLib ingress succeeds. */
 BPLib_Status_t BPNode_LtpReceive(uint32 id, size_t *size);
 /** Transmit an encoded bundle and wait for the full report. The caller owns the egress ticket. */

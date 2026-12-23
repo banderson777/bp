@@ -169,6 +169,13 @@ void BPNode_LtpStop(uint32 id)
     (void)UT_DEFAULT_IMPL(BPNode_LtpStop);
 }
 
+/** Supply a bounded active-send hint to the input worker. */
+bool BPNode_LtpExpectReply(uint32 id)
+{
+    (void)id;
+    return UT_DEFAULT_IMPL(BPNode_LtpExpectReply);
+}
+
 /** Record the isolated Ltp Receive operation without starting a transport. */
 BPLib_Status_t BPNode_LtpReceive(uint32 id, size_t *size)
 {

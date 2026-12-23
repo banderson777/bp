@@ -564,8 +564,7 @@ void Test_BPNode_ClaIn_ProcessBundleInput_SbNom(void)
 }
 
 #ifdef BPNODE_ENABLE_LTP
-/* Empty entry returns immediately. Only successful block admission arms
- * the bounded rechecks for the next data or reverse custody session. */
+/* No inbound block and no recent outbound activity means no delay. */
 void Test_BPNode_ClaIn_TaskMain_LtpIdle(void)
 {
     BPLib_CLA_ContactRunState_t state = BPLIB_CLA_STARTED;
@@ -576,6 +575,23 @@ void Test_BPNode_ClaIn_TaskMain_LtpIdle(void)
     UtAssert_VOIDCALL(BPNode_ClaIn_TaskMain(0));
     UtAssert_STUB_COUNT(BPNode_LtpReceive, 1);
     UtAssert_STUB_COUNT(OS_TaskDelay, 0);
+    UtAssert_STUB_COUNT(BPLib_CT_FlushIdleLtp, 0);
+    UtAssert_STUB_COUNT(BPNode_NotifSet, 0);
+}
+
+/* A sustained send hint cannot make an empty receiver loop forever or
+ * turn an idle timeout into an end-of-burst custody flush. */
+void Test_BPNode_ClaIn_TaskMain_LtpReplyWindow(void)
+{
+    BPLib_CLA_ContactRunState_t state = BPLIB_CLA_STARTED;
+    BPNode_AppData.BplibInst.ContCtxt[0].Config.CLAType = BPLib_LTP_CLA;
+    BPNode_AppData.BplibInst.ContCtxt[0].Config.IngressBitsPerCycle = 80000;
+    UT_SetDataBuffer(UT_KEY(BPLib_CLA_GetContactRunState), &state, sizeof(state), false);
+    UT_SetDefaultReturnValue(UT_KEY(BPNode_LtpReceive), BPLIB_TIMEOUT);
+    UT_SetDefaultReturnValue(UT_KEY(BPNode_LtpExpectReply), true);
+    UtAssert_VOIDCALL(BPNode_ClaIn_TaskMain(0));
+    UtAssert_STUB_COUNT(BPNode_LtpReceive, 1 + BPNODE_LTP_REPLY_RECHECKS);
+    UtAssert_STUB_COUNT(OS_TaskDelay, BPNODE_LTP_REPLY_RECHECKS);
     UtAssert_STUB_COUNT(BPLib_CT_FlushIdleLtp, 0);
     UtAssert_STUB_COUNT(BPNode_NotifSet, 0);
 }
@@ -1033,6 +1049,7 @@ void UtTest_Setup(void)
     ADD_TEST(Test_BPNode_ClaIn_ProcessBundleInput_SbNom);
 #ifdef BPNODE_ENABLE_LTP
     ADD_TEST(Test_BPNode_ClaIn_TaskMain_LtpIdle);
+    ADD_TEST(Test_BPNode_ClaIn_TaskMain_LtpReplyWindow);
     ADD_TEST(Test_BPNode_ClaIn_TaskMain_LtpBurst);
     ADD_TEST(Test_BPNode_ClaIn_TaskMain_LtpNoSignal);
 #endif

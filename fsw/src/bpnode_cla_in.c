@@ -189,6 +189,7 @@ void BPNode_ClaIn_TaskMain(uint32 ContactId)
 #ifdef BPNODE_ENABLE_LTP
         const bool IsLtp = BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.CLAType == BPLib_LTP_CLA;
         bool LtpBurst = false;
+        uint32 ReplyChecks = BPNODE_LTP_REPLY_RECHECKS;
         if (IsLtp)
         {
             /* Signed custody signals arrive in independent reverse sessions.
@@ -224,6 +225,14 @@ void BPNode_ClaIn_TaskMain(uint32 ContactId)
                 }
             }
 #ifdef BPNODE_ENABLE_LTP
+            else if (IsLtp && !LtpBurst && ReplyChecks && Status == BPLIB_TIMEOUT &&
+                     BundleSize == 0 && BPNode_LtpExpectReply(ContactId))
+            {
+                /* Await a possible reverse signal without holding any CLA
+                 * lock. A send cannot extend this cycle's fixed budget. */
+                --ReplyChecks;
+                if (OS_TaskDelay(1) == OS_SUCCESS) Status = BPLIB_SUCCESS;
+            }
             else if (LtpBurst && Status == BPLIB_TIMEOUT && BundleSize == 0 &&
                      BPLib_CT_FlushIdleLtp(&BPNode_AppData.BplibInst, ContactId))
             {

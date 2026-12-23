@@ -259,3 +259,22 @@ with parts still outstanding. EOF validates from synced receipts.
 Other write_file users retain their immediate directory sync.
 See docs/wsl-ltp-barriers.md in the integration repository for the
 failure injection tests and comparison on WSL.
+
+## Short LTP reply window and source cleanup
+
+A successful LTP send on a contact with a 1 to 1000 ms custody retry
+interval records a monotonic timestamp for its active generation. On
+an empty receive before an inbound burst, the input worker may yield
+and recheck at 1 ms intervals for up to BPNODE_LTP_REPLY_RECHECKS
+slices (default 25). New sends cannot refill that cycle's budget.
+Set the budget to zero to disable these waits. A pause clears the
+timestamp and a stopped or replaced receiver cannot inherit the hint.
+No LTP report authorizes a BP custody release.
+
+LTP-enabled builds install a shared worker notification on committed
+custody drain, including for other CLAs in the same instance. Maintenance
+still checks the storage counters and uses the existing bounded cleanup.
+This requires BPLib 18c3a894 or a compatible version with NotifyDrained.
+Rebuild the library and its consumers together. The input worker tests
+exercise the bounded wait and idle behavior. See docs/wsl-ltp-drain.md
+in the integration repository for the contact and storage tests.
