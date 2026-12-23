@@ -169,6 +169,14 @@ void BPNode_LtpStop(uint32 id)
     (void)UT_DEFAULT_IMPL(BPNode_LtpStop);
 }
 
+/** Simulate a readiness wait consuming part or all of the budget. */
+uint32 BPNode_LtpWait(uint32 id, uint32 budget)
+{
+    (void)id;
+    (void)budget;
+    return UT_DEFAULT_IMPL(BPNode_LtpWait);
+}
+
 /** Supply a bounded active-send hint to the input worker. */
 bool BPNode_LtpExpectReply(uint32 id)
 {

@@ -15,6 +15,10 @@ void BPNode_LtpStop(uint32 id);
 #ifndef BPNODE_LTP_REPLY_RECHECKS
 #define BPNODE_LTP_REPLY_RECHECKS 25u
 #endif
+/* Retain interest for three cycles to cover a late custody signal. */
+#define BPNODE_LTP_REPLY_WINDOW_MS (3u * BPNODE_LTP_REPLY_RECHECKS)
+/** Wait outside the lifecycle lock. Return budget consumed, or zero to stop. */
+uint32 BPNode_LtpWait(uint32 id, uint32 budget);
 /** True during the short reply window for a live, unpaused contact. */
 bool BPNode_LtpExpectReply(uint32 id);
 /** Poll a bounded batch up to one block and report reception only after BPLib ingress succeeds. */

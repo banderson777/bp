@@ -9,6 +9,9 @@
 #include "bpnode_demo.h"
 #endif
 #include <pthread.h>
+#include <poll.h>
+#include <unistd.h>
+#include <limits.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -179,9 +182,37 @@ bool BPNode_LtpExpectReply(uint32 id)
     int64_t last = contacts[id].last_send_ms;
     int64_t now = BPLib_TIME_GetMonotonicTime();
     bool recent = contacts[id].rx && !contacts[id].paused && last >= 0 &&
-                  now >= last && now - last < BPNODE_LTP_REPLY_RECHECKS;
+                  now >= last && now - last < BPNODE_LTP_REPLY_WINDOW_MS;
     pthread_mutex_unlock(&lifecycle);
     return recent;
+}
+
+uint32 BPNode_LtpWait(uint32 id, uint32 budget)
+{
+    if (id >= BPLIB_MAX_NUM_CONTACTS || !budget) return 0;
+    unsigned wait = budget > INT_MAX ? INT_MAX : budget;
+    pthread_mutex_lock(&lifecycle);
+    uint64_t generation = contacts[id].generation;
+    int fd = BP_LtpWatch(contacts[id].rx, &wait);
+    pthread_mutex_unlock(&lifecycle);
+    if (fd < 0) return OS_TaskDelay(1) == OS_SUCCESS ? 1 : 0;
+
+    struct pollfd pfd = {.fd = fd, .events = POLLIN};
+    int64_t start = BPLib_TIME_GetMonotonicTime();
+    int ready = poll(&pfd, 1, (int)wait);
+    int saved = errno;
+    int64_t end = BPLib_TIME_GetMonotonicTime();
+    close(fd);
+
+    pthread_mutex_lock(&lifecycle);
+    bool active = contacts[id].generation == generation && contacts[id].rx && !contacts[id].paused;
+    pthread_mutex_unlock(&lifecycle);
+    if (!active || (ready < 0 && saved != EINTR)) return 0;
+    /* Charge at least one slice even on spurious wakes or rejected input.
+     * The caller always polls again after consuming the last slice. */
+    if (!ready && wait) return wait;
+    if (start < 0 || end <= start) return 1;
+    return end - start < budget ? (uint32)(end - start) : budget;
 }
 
 BPLib_Status_t BPNode_LtpReceive(uint32 id, size_t *size)

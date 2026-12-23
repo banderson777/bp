@@ -215,13 +215,21 @@ void BPNode_ClaIn_TaskMain(uint32 ContactId)
             }
             else if (Status == IdleStatus && BundleSize == 0 && Rechecks > 0)
             {
-                /* A stop-and-wait sender may commit its custody deadline
-                 * between the ACK and next header. Yield outside the dispatcher
-                 * lock in bounded 1 ms slices, only following real traffic. */
-                --Rechecks;
-                if (OS_TaskDelay(1) == OS_SUCCESS)
+                /* LTP can wake on socket readiness. TCPCL keeps its existing
+                 * one-millisecond yields between the ACK and next header. */
+#ifdef BPNODE_ENABLE_LTP
+                if (IsLtp)
                 {
+                    uint32 used = BPNode_LtpWait(ContactId, Rechecks);
+                    if (!used) break;
+                    Rechecks -= used;
                     Status = BPLIB_SUCCESS;
+                }
+                else
+#endif
+                {
+                    --Rechecks;
+                    if (OS_TaskDelay(1) == OS_SUCCESS) Status = BPLIB_SUCCESS;
                 }
             }
 #ifdef BPNODE_ENABLE_LTP
@@ -230,8 +238,10 @@ void BPNode_ClaIn_TaskMain(uint32 ContactId)
             {
                 /* Await a possible reverse signal without holding any CLA
                  * lock. A send cannot extend this cycle's fixed budget. */
-                --ReplyChecks;
-                if (OS_TaskDelay(1) == OS_SUCCESS) Status = BPLIB_SUCCESS;
+                uint32 used = BPNode_LtpWait(ContactId, ReplyChecks);
+                if (!used) break;
+                ReplyChecks -= used;
+                Status = BPLIB_SUCCESS;
             }
             else if (LtpBurst && Status == BPLIB_TIMEOUT && BundleSize == 0 &&
                      BPLib_CT_FlushIdleLtp(&BPNode_AppData.BplibInst, ContactId))

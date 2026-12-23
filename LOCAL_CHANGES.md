@@ -278,3 +278,22 @@ This requires BPLib 18c3a894 or a compatible version with NotifyDrained.
 Rebuild the library and its consumers together. The input worker tests
 exercise the bounded wait and idle behavior. See docs/wsl-ltp-drain.md
 in the integration repository for the contact and storage tests.
+
+## LTP receive readiness and late custody signals
+
+The Linux LTP input worker now waits for socket readability between
+blocks and after a recent successful send. Rebuild LTP-enabled missions
+with the integration adapter that exports BP_LtpWatch. It supplies a
+pollable descriptor without extending the lifetime of the UDP binding.
+The wait runs outside the lifecycle lock. Generation and pause checks
+guard the return to the receive loop.
+
+BPNODE_LTP_BURST_RECHECKS (default 12) and BPNODE_LTP_REPLY_RECHECKS
+(default 25) now budget milliseconds. An early wake consumes at least
+one unit. Active-send eligibility lasts three reply budgets (75 ms by
+default) for the short custody timers above. Each invocation still has
+only one reply budget. A missing watch falls back to one-millisecond
+yields. No idle wait is added for contacts without recent traffic.
+
+See docs/wsl-ltp-cpu.md in the integration project for the worker,
+delayed-signal and paired throughput measurements.

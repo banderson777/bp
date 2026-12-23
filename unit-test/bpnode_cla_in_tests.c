@@ -589,9 +589,11 @@ void Test_BPNode_ClaIn_TaskMain_LtpReplyWindow(void)
     UT_SetDataBuffer(UT_KEY(BPLib_CLA_GetContactRunState), &state, sizeof(state), false);
     UT_SetDefaultReturnValue(UT_KEY(BPNode_LtpReceive), BPLIB_TIMEOUT);
     UT_SetDefaultReturnValue(UT_KEY(BPNode_LtpExpectReply), true);
+    UT_SetDefaultReturnValue(UT_KEY(BPNode_LtpWait), 1);
     UtAssert_VOIDCALL(BPNode_ClaIn_TaskMain(0));
     UtAssert_STUB_COUNT(BPNode_LtpReceive, 1 + BPNODE_LTP_REPLY_RECHECKS);
-    UtAssert_STUB_COUNT(OS_TaskDelay, BPNODE_LTP_REPLY_RECHECKS);
+    UtAssert_STUB_COUNT(BPNode_LtpWait, BPNODE_LTP_REPLY_RECHECKS);
+    UtAssert_STUB_COUNT(OS_TaskDelay, 0);
     UtAssert_STUB_COUNT(BPLib_CT_FlushIdleLtp, 0);
     UtAssert_STUB_COUNT(BPNode_NotifSet, 0);
 }
@@ -601,6 +603,7 @@ static void CheckLtpBurst(bool Submitted)
     BPLib_CLA_ContactRunState_t state = BPLIB_CLA_STARTED;
     size_t size = 100;
     UT_SetDefaultReturnValue(UT_KEY(BPLib_CT_FlushIdleLtp), Submitted);
+    UT_SetDefaultReturnValue(UT_KEY(BPNode_LtpWait), BPNODE_LTP_BURST_RECHECKS);
     BPNode_AppData.BplibInst.ContCtxt[0].Config.CLAType = BPLib_LTP_CLA;
     BPNode_AppData.BplibInst.ContCtxt[0].Config.IngressBitsPerCycle = 80000;
     UT_SetDataBuffer(UT_KEY(BPLib_CLA_GetContactRunState), &state, sizeof(state), false);
@@ -608,8 +611,9 @@ static void CheckLtpBurst(bool Submitted)
     UT_SetDefaultReturnValue(UT_KEY(BPNode_LtpReceive), BPLIB_TIMEOUT);
     UT_SetDeferredRetcode(UT_KEY(BPNode_LtpReceive), 1, BPLIB_SUCCESS);
     UtAssert_VOIDCALL(BPNode_ClaIn_TaskMain(0));
-    UtAssert_STUB_COUNT(OS_TaskDelay, BPNODE_LTP_BURST_RECHECKS);
-    UtAssert_STUB_COUNT(BPNode_LtpReceive, 2 + BPNODE_LTP_BURST_RECHECKS);
+    UtAssert_STUB_COUNT(OS_TaskDelay, 0);
+    UtAssert_STUB_COUNT(BPNode_LtpWait, BPNODE_LTP_BURST_RECHECKS ? 1 : 0);
+    UtAssert_STUB_COUNT(BPNode_LtpReceive, BPNODE_LTP_BURST_RECHECKS ? 3 : 2);
     UtAssert_STUB_COUNT(BPLib_CT_FlushIdleLtp, BPNODE_LTP_BURST_RECHECKS ? 1 : 0);
     UtAssert_STUB_COUNT(BPNode_NotifSet, (Submitted && BPNODE_LTP_BURST_RECHECKS) ? 1 : 0);
 }
