@@ -233,23 +233,25 @@ void BPNode_ClaIn_TaskMain(uint32 ContactId)
                 }
             }
 #ifdef BPNODE_ENABLE_LTP
-            else if (IsLtp && !LtpBurst && ReplyChecks && Status == BPLIB_TIMEOUT &&
-                     BundleSize == 0 && BPNode_LtpExpectReply(ContactId))
+            else if (IsLtp && Status == BPLIB_TIMEOUT && BundleSize == 0)
             {
-                /* Await a possible reverse signal without holding any CLA
-                 * lock. A send cannot extend this cycle's fixed budget. */
-                uint32 used = BPNode_LtpWait(ContactId, ReplyChecks);
-                if (!used) break;
-                ReplyChecks -= used;
-                Status = BPLIB_SUCCESS;
-            }
-            else if (LtpBurst && Status == BPLIB_TIMEOUT && BundleSize == 0 &&
-                     BPLib_CT_FlushIdleLtp(&BPNode_AppData.BplibInst, ContactId))
-            {
-                /* One final empty poll after the bounded rechecks. Wake
-                 * egress only after a successful job submission. Normal
-                 * maintenance still handles late commits and retries. */
-                BPNode_WakeWorkers();
+                /* Finish the burst before using any remaining reply budget.
+                 * An incoming CCS also counts as a burst. Dropping the wait
+                 * here can strand the next CCS until the scheduler ticks. */
+                if (LtpBurst)
+                {
+                    LtpBurst = false;
+                    if (BPLib_CT_FlushIdleLtp(&BPNode_AppData.BplibInst, ContactId))
+                        BPNode_WakeWorkers();
+                }
+                if (ReplyChecks && BPNode_LtpExpectReply(ContactId))
+                {
+                    /* A send or burst cannot refill this cycle's budget. */
+                    uint32 used = BPNode_LtpWait(ContactId, ReplyChecks);
+                    if (!used) break;
+                    ReplyChecks -= used;
+                    Status = BPLIB_SUCCESS;
+                }
             }
 #endif
         }

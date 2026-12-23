@@ -313,3 +313,12 @@ Rebuild all BPNode objects together for the new application data layout.
 The app, task and notification suites exercise routing, fallback, count
 capture and timeouts. See docs/wsl-ltp-tail.md in the integration tree
 for the paired latency and CPU comparison.
+
+## Preserve the reply wait after a burst
+
+An inbound custody signal can start its own receive burst. On idle,
+try the normal custody flush once and then spend any remaining reply
+budget if a recent send still qualifies. Neither a send nor a burst
+refills that budget. With default settings and one-millisecond stub
+wakes, the regression consumes one reply unit, twelve burst units and
+the remaining 24 reply units. It submits one flush notification.

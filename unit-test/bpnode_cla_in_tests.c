@@ -598,6 +598,29 @@ void Test_BPNode_ClaIn_TaskMain_LtpReplyWindow(void)
     UtAssert_STUB_COUNT(BPNode_NotifSet, 0);
 }
 
+/* A block between two reply waits must preserve only the unused part
+ * of the original budget. An idle burst can flush at most once. */
+void Test_BPNode_ClaIn_TaskMain_LtpReplyAfterBurst(void)
+{
+#if BPNODE_LTP_REPLY_RECHECKS > 1 && BPNODE_LTP_BURST_RECHECKS > 0
+    BPLib_CLA_ContactRunState_t state = BPLIB_CLA_STARTED;
+    size_t size = 100;
+    BPNode_AppData.BplibInst.ContCtxt[0].Config.CLAType = BPLib_LTP_CLA;
+    BPNode_AppData.BplibInst.ContCtxt[0].Config.IngressBitsPerCycle = 80000;
+    UT_SetDataBuffer(UT_KEY(BPLib_CLA_GetContactRunState), &state, sizeof(state), false);
+    UT_SetDataBuffer(UT_KEY(BPNode_LtpReceive), &size, sizeof(size), false);
+    UT_SetDefaultReturnValue(UT_KEY(BPNode_LtpReceive), BPLIB_TIMEOUT);
+    UT_SetDeferredRetcode(UT_KEY(BPNode_LtpReceive), 2, BPLIB_SUCCESS);
+    UT_SetDefaultReturnValue(UT_KEY(BPNode_LtpExpectReply), true);
+    UT_SetDefaultReturnValue(UT_KEY(BPNode_LtpWait), 1);
+    UT_SetDefaultReturnValue(UT_KEY(BPLib_CT_FlushIdleLtp), true);
+    UtAssert_VOIDCALL(BPNode_ClaIn_TaskMain(0));
+    UtAssert_STUB_COUNT(BPNode_LtpWait, BPNODE_LTP_REPLY_RECHECKS + BPNODE_LTP_BURST_RECHECKS);
+    UtAssert_STUB_COUNT(BPLib_CT_FlushIdleLtp, 1);
+    UtAssert_STUB_COUNT(BPNode_NotifSet, 1);
+#endif
+}
+
 static void CheckLtpBurst(bool Submitted)
 {
     BPLib_CLA_ContactRunState_t state = BPLIB_CLA_STARTED;
@@ -1054,6 +1077,7 @@ void UtTest_Setup(void)
 #ifdef BPNODE_ENABLE_LTP
     ADD_TEST(Test_BPNode_ClaIn_TaskMain_LtpIdle);
     ADD_TEST(Test_BPNode_ClaIn_TaskMain_LtpReplyWindow);
+    ADD_TEST(Test_BPNode_ClaIn_TaskMain_LtpReplyAfterBurst);
     ADD_TEST(Test_BPNode_ClaIn_TaskMain_LtpBurst);
     ADD_TEST(Test_BPNode_ClaIn_TaskMain_LtpNoSignal);
 #endif
