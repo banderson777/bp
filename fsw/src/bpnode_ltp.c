@@ -120,7 +120,7 @@ BPLib_Status_t BPNode_LtpStart(uint32 id)
     uint64_t local = engine_number("BPNODE_LTP_ENGINE_ID");
     uint64_t peer = engine_number(key);
 #ifdef BPNODE_ENABLE_FIVE_NODE_DEMO
-    if (getenv("BPNODE_DEMO_LTP"))
+    if (getenv("BPNODE_DEMO_LTP") && !getenv("BPNODE_ROVER_FLOW"))
     {
         /* The linear lab reserves private engine numbers and uses contact
          * zero upstream, except on the source which has only a downlink. */

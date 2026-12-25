@@ -28,6 +28,7 @@
 #include <time.h>
 
 static unsigned node, identity, contact_count;
+static unsigned packet_source = 10;
 #if defined(BPNODE_ENABLE_EPP) || defined(BPNODE_ENABLE_LTP)
 static bool signed_packet;
 #endif
@@ -460,6 +461,11 @@ CFE_Status_t BPNode_DemoConfigure(void)
         down = ltp_down;
     }
     else if ((up || down) && getenv("BPNODE_DEMO_LTP")) return CFE_ES_BAD_ARGUMENT;
+    const char *flow = getenv("BPNODE_ROVER_FLOW");
+    unsigned previous = 0, ingress = 0;
+    if (flow && (!getenv("BPNODE_DEMO_LTP") || (!ltp_up && !ltp_down) ||
+                 getenv("BPNODE_DEMO_EPP") || getenv("BPNODE_DEMO_REPORT_TO") ||
+                 plain_destination_node != 50)) return CFE_ES_BAD_ARGUMENT;
     if (up || down)
     {
 #if !defined(BPNODE_ENABLE_EPP) && !defined(BPNODE_ENABLE_LTP)
@@ -470,15 +476,30 @@ CFE_Status_t BPNode_DemoConfigure(void)
             getenv("BPNODE_DEMO_PLAIN_SINK") || getenv("BPNODE_DEMO_OMIT_BCB") ||
             getenv("BPNODE_DEMO_LEGACY_CCS_PEER") || protected_destination_node != 50)
             return CFE_ES_BAD_ARGUMENT;
-        uint8_t payload[32], previous[64], next[64];
+        if (flow)
+        {
+            BPLib_RoverPath path;
+            if (BPLib_BSL_RoverPath(flow, node, &path)) return CFE_ES_BAD_ARGUMENT;
+            identity = path.local;
+            previous = path.previous;
+            ingress = path.ingress;
+            packet_source = path.source;
+            plain_destination_node = protected_destination_node = path.destination;
+            snprintf(node_eid, sizeof(node_eid), "ipn:%u.0", identity);
+            printf("ROVER flow=%s local=%u source=%u destination=%u previous=%u next=%u\n",
+                   flow, identity, packet_source, path.destination, previous, path.next);
+        }
+        uint8_t payload[32], prior_key[64], next[64];
         bool endpoint = source_node || sink_node;
         int failed = (endpoint && (read_file("video.key", payload, 32, &length) || length != 32)) ||
-            (up && (read_file(up, previous, 64, &length) || length != 64)) ||
+            (up && (read_file(up, prior_key, 64, &length) || length != 64)) ||
             (down && (read_file(down, next, 64, &length) || length != 64)) ||
-            BPLib_BSL_EppInit(identity, endpoint ? payload : NULL,
-                              up ? previous : NULL, down ? next : NULL);
+            (flow ? BPLib_BSL_RoverInit(flow, node, endpoint ? payload : NULL,
+                                         up ? prior_key : NULL, down ? next : NULL)
+                  : BPLib_BSL_EppInit(identity, endpoint ? payload : NULL,
+                                       up ? prior_key : NULL, down ? next : NULL));
         explicit_bzero(payload, sizeof(payload));
-        explicit_bzero(previous, sizeof(previous));
+        explicit_bzero(prior_key, sizeof(prior_key));
         explicit_bzero(next, sizeof(next));
         if (failed) return CFE_ES_BAD_ARGUMENT;
         signed_packet = true;
@@ -527,7 +548,7 @@ CFE_Status_t BPNode_DemoConfigure(void)
     }
     BPLib_PI_Config_t *channel = &config->ChanConfigPtr->Configs[0];
     channel->DestEID = eid(protected_destination_node, 1);
-    channel->ReportToEID = eid(source_node ? identity : 10, 0);
+    channel->ReportToEID = eid(source_node ? identity : packet_source, 0);
     /* RFC 9171 section 4.3.1 defines Report-to independently of the destination.
      * The lab permits reports at the source or the ground collector. */
     const char *report_to = getenv("BPNODE_DEMO_REPORT_TO");
@@ -564,7 +585,7 @@ CFE_Status_t BPNode_DemoConfigure(void)
     for (size_t i = 0; i < sizeof(config->AuthConfigPtr->AuthSrcEIDs)/sizeof(all); ++i)
         config->AuthConfigPtr->AuthSrcEIDs[i] = all;
     for (size_t i = 0; i < sizeof(config->CustodyConfigPtr->AuthCustodySrc)/sizeof(all); ++i)
-        config->CustodyConfigPtr->AuthCustodySrc[i] = pattern(10, lunar ? 13 : 10, 1, 1);
+        config->CustodyConfigPtr->AuthCustodySrc[i] = pattern(packet_source, lunar ? 13 : packet_source, 1, 1);
     for (size_t i = 0; i < sizeof(config->CustodianConfigPtr->AuthCustodians)/sizeof(all); ++i)
         config->CustodianConfigPtr->AuthCustodians[i] = pattern(10, four_mocs ? 53 : 50, 0, 0);
     for (size_t i = 0; i < sizeof(config->MibPsConfigPtr->Sources)/sizeof(config->MibPsConfigPtr->Sources[0]); ++i)
@@ -657,6 +678,20 @@ CFE_Status_t BPNode_DemoConfigure(void)
                 if (four_mocs && node == 5) last = 52;
                 if (four_mocs && node == 6) first = last = lunar_identity[peer];
                 entry->DestEIDs[0] = pattern(first, last, 0, 1);
+            }
+        }
+        else if (flow)
+        {
+            /* Each worker owns a directed port pair per neighbor. */
+            if (previous && contact == 0)
+            {
+                entry->ClaInPort = base + ingress;
+                entry->DestEIDs[0] = pattern(previous, previous, 0, 0);
+            }
+            else
+            {
+                entry->ClaOutPort = base + node + 1;
+                entry->DestEIDs[0] = pattern(protected_destination_node, protected_destination_node, 0, 1);
             }
         }
         else if (contact == 0 && node > 1)
@@ -1282,7 +1317,7 @@ BPLib_Status_t BPNode_DemoPacketPolicy(uint32 id, bool outgoing, const void *wir
     BPLib_Bundle_t *bundle = BPLib_MEM_BundleAlloc(&inst->pool, (void *)wire, size);
     if (!bundle) return BPLIB_NO_STOR_ERR;
     BPLib_Status_t result = BPLib_CBOR_DecodeBundle(inst, (void *)wire, size, bundle);
-    BPLib_EID_t src = eid(10, 1), dst = eid(50, 1);
+    BPLib_EID_t src = eid(packet_source, 1), dst = eid(protected_destination_node, 1);
     if (result == BPLIB_SUCCESS &&
         ((bundle->blocks.PrimaryBlock.BundleProcFlags & BPLIB_BUNDLE_PROC_ADMIN_RECORD_FLAG) ||
          !BPLib_EID_IsMatch(&bundle->blocks.PrimaryBlock.SrcEID, &src) ||

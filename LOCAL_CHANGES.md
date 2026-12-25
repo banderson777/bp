@@ -10,6 +10,30 @@ manifest identify local work; commit history records the exact changes. Detailed
 fix reviews, regression tests and validation evidence live in the main integration
 repository's docs/ directory. This branch supports the native integration lab.
 
+## Concurrent rover contact workers
+
+The native LTP mission may run three worker processes concurrently
+under one administrative identity, ipn:20.0. Use the matching integration
+BSL bridge with BPLib_BSL_RoverInit. Keep BPNODE_DEMO_LTP=1, a private
+runtime directory per worker, and separate LTP engines and databases.
+The slot is a local cFS workspace selector. The bridge pins the actual
+source, destination and adjacent custodians before the first packet.
+
+| BPNODE_ROVER_FLOW | Source slot 1 | Transit slot 2 | Destination slot 5 |
+| --- | --- | --- | --- |
+| science | rover 20 | — | MOC 50 |
+| command | MOC 50 | — | rover 20 |
+| suit | suit 10 | rover 20 | orbiter 40 |
+
+Use BPNODE_LTP_ENGINE_ID and BPNODE_LTP_PEER_0 on every worker. Transit
+also needs BPNODE_LTP_PEER_1 downstream. Every directed hop requires its
+own 64-byte BIB key. Only endpoints receive video.key (32 bytes).
+Do not reuse the flow's database with a different route or key set.
+The source and destination use service 1. Each channel has its own
+contact ports, so only its pinned pair can enter. The original linear
+policy remains the default. See scripts/rover.py and docs/alma-rover.md
+in the integration checkout for the complete launch and restart test.
+
 ## Orbital contact worker diagnostics
 
 The instrumented four-MOC mission marks the service intervals of the ground-facing orbital egress worker and the reciprocal ground ingress worker. These marks distinguish a worker waiting for its next wake from a worker already busy serving a transfer. The ordinary flight build omits the diagnostic calls.
