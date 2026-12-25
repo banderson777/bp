@@ -10,6 +10,25 @@ manifest identify local work; commit history records the exact changes. Detailed
 fix reviews, regression tests and validation evidence live in the main integration
 repository's docs/ directory. This branch supports the native integration lab.
 
+## Shared rover contact
+
+An opt-in native worker can send both bundle and custody sessions
+through the integration radio gateway. Use BPNODE_ROVER_FLOW with
+the existing LTP mission and set both BPNODE_ROVER_CONTACT_BASE
+and BPNODE_ROVER_CUSTODY_MS. The port base must be 1024–65520
+with a disjoint 16-port range from BPNODE_DEMO_PORT_BASE. The
+custody timer must be 1–60000 ms. Inbound ports stay at the local
+base. LTP returns reports to the gateway socket that sent the
+segment. With neither setting the original direct path is unchanged.
+A missing companion setting or invalid range fails initialization.
+
+The gateway owns scheduling, propagation and a shared rate budget.
+Keep endpoint and custody keys in the workers. The example mission
+uses 3600 ms checkpoint/report timers and 8000 ms custody on the
+Earth links. The suit and orbital contacts keep 1000 ms timers.
+See docs/alma-rover-contact.md in the integration repository for
+the measured backlog, CLI, rate and full reproduction procedure.
+
 ## Concurrent rover contact workers
 
 The native LTP mission may run three worker processes concurrently

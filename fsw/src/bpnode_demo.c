@@ -622,6 +622,24 @@ CFE_Status_t BPNode_DemoConfigure(void)
         if (*end || parsed < 1024 || parsed > (four_mocs ? 65526u : lunar ? 65529u : 65530u)) return CFE_ES_BAD_ARGUMENT;
         base = (unsigned)parsed;
     }
+    /* Optional rover radio gateway. Incoming ports remain at the local
+     * base. Only the outgoing contact is redirected to the scheduler. */
+    const char *radio = getenv("BPNODE_ROVER_CONTACT_BASE");
+    const char *retry = getenv("BPNODE_ROVER_CUSTODY_MS");
+    unsigned radio_base = 0, retry_ms = 0;
+    if (radio || retry)
+    {
+        if (!flow || !radio || !retry || !*radio || !*retry ||
+            radio[strspn(radio, "0123456789")] || retry[strspn(retry, "0123456789")])
+            return CFE_ES_BAD_ARGUMENT;
+        unsigned long port = strtoul(radio, NULL, 10);
+        unsigned long ms = strtoul(retry, NULL, 10);
+        if (port < 1024 || port > 65520 || (port < base + 16 && base < port + 16) ||
+            !ms || ms > 60000) return CFE_ES_BAD_ARGUMENT;
+        radio_base = (unsigned)port;
+        retry_ms = (unsigned)ms;
+        printf("ROVER contact_base=%u custody_ms=%u\n", radio_base, retry_ms);
+    }
     /* LTP is an explicit selection. Never silently run the TCP lab instead. */
     if (getenv("BPNODE_DEMO_LTP"))
     {
@@ -719,6 +737,11 @@ CFE_Status_t BPNode_DemoConfigure(void)
             strcpy(entry->ClaOutAddr, "127.0.0.1");
             if (entry->ClaInPort) entry->ClaOutPort = entry->ClaInPort + 10;
             else entry->ClaInPort = entry->ClaOutPort + 10;
+            if (radio_base)
+            {
+                entry->ClaOutPort = radio_base + (entry->ClaOutPort - base);
+                entry->RetransmitTimeout = retry_ms;
+            }
         }
 #endif
     }
