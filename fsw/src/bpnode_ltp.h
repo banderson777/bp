@@ -23,6 +23,8 @@ uint32 BPNode_LtpWait(uint32 id, uint32 budget);
 bool BPNode_LtpExpectReply(uint32 id);
 /** Poll a bounded batch up to one block and report reception only after BPLib ingress succeeds. */
 BPLib_Status_t BPNode_LtpReceive(uint32 id, size_t *size);
-/** Transmit an encoded bundle and wait for the full report. The caller owns the egress ticket. */
-BPLib_Status_t BPNode_LtpSend(uint32 id, const void *wire, size_t size);
+/** Wait for a report or transfer ticket ownership by setting *deferred. NULL forces serial I/O. */
+BPLib_Status_t BPNode_LtpSend(uint32 id, const void *wire, size_t size, int64_t ticket, bool *deferred);
+/** Join the partial window before leaving this CLA Out cycle. */
+BPLib_Status_t BPNode_LtpDrain(uint32 id);
 #endif

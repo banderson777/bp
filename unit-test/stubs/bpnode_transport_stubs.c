@@ -197,12 +197,20 @@ BPLib_Status_t BPNode_LtpReceive(uint32 id, size_t *size)
 }
 
 /** Record the isolated Ltp Send operation without starting a transport. */
-BPLib_Status_t BPNode_LtpSend(uint32 id, const void *wire, size_t size)
+BPLib_Status_t BPNode_LtpSend(uint32 id, const void *wire, size_t size, int64_t ticket, bool *deferred)
 {
+    (void)ticket;
+    (void)deferred;
     (void)id;
     (void)wire;
     (void)size;
     return UT_DEFAULT_IMPL(BPNode_LtpSend);
+}
+
+BPLib_Status_t BPNode_LtpDrain(uint32 id)
+{
+    (void)id;
+    return BPLIB_SUCCESS;
 }
 
 /** Record the isolated Ltp SetAvailable operation without starting a transport. */

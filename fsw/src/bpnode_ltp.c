@@ -28,6 +28,7 @@ static struct
     uint64_t engine;
     BP_LtpOptions options;
     bool paused;
+    uint32_t width;
 #ifdef BPNODE_ENABLE_EPP
     int epp;
 #endif
@@ -109,7 +110,9 @@ static int gate(void *context)
 BPLib_Status_t BPNode_LtpStart(uint32 id)
 {
     BP_LtpOptions policy;
-    if (id >= BPLIB_MAX_NUM_CONTACTS || options(id, &policy)) return BPLIB_CLA_IO_ERROR;
+    uint32_t width = 1;
+    if (id >= BPLIB_MAX_NUM_CONTACTS || options(id, &policy) ||
+        setting(id, "TX_WINDOW", &width) || width < 1 || width > 8) return BPLIB_CLA_IO_ERROR;
     const BPLib_CLA_ContactsSet_t *cfg = &BPNode_AppData.ConfigPtrs.ContactsConfigPtr->ContactSet[id];
     if (!memchr(cfg->ClaInAddr, 0, sizeof(cfg->ClaInAddr)) ||
         !memchr(cfg->ClaOutAddr, 0, sizeof(cfg->ClaOutAddr)) || !cfg->ClaInPort || !cfg->ClaOutPort)
@@ -159,6 +162,7 @@ BPLib_Status_t BPNode_LtpStart(uint32 id)
         contacts[id].paused = false;
         contacts[id].last_send_ms = -1;
         contacts[id].options = policy;
+        contacts[id].width = width;
         contacts[id].engine = local;
     }
     int ready = contacts[id].rx != NULL;
@@ -247,11 +251,75 @@ BPLib_Status_t BPNode_LtpReceive(uint32 id, size_t *size)
     return status;
 }
 
-BPLib_Status_t BPNode_LtpSend(uint32 id, const void *wire, size_t size)
+/* Each contact has one CLA Out owner. Only that cFS task manipulates the
+ * window, runs packet policy and completes storage tickets. The transport
+ * workers own private images and observe contact loss through gate(). */
+typedef struct
+{
+    SendOwner owner;
+    BP_LtpOptions policy;
+    BPLib_CLA_ContactsSet_t config;
+    uint64_t local;
+    int epp;
+    int64_t ticket;
+    pthread_t thread;
+    size_t size;
+    int result;
+    unsigned char wire[];
+} Transfer;
+
+static struct
+{
+    unsigned count;
+    Transfer *jobs[8];
+} windows[BPLIB_MAX_NUM_CONTACTS];
+
+static void *transfer(void *arg)
+{
+    Transfer *job = arg;
+    job->result = BP_LtpTransfer(job->epp, job->config.ClaOutAddr, job->config.ClaOutPort,
+                                 job->local, job->wire, job->size, &job->policy, gate, &job->owner);
+    return NULL;
+}
+
+static void expect_reply(SendOwner owner, const BPLib_CLA_ContactsSet_t *cfg)
+{
+    uint32 id = owner.id;
+    if (cfg->RetransmitTimeout > 0 && cfg->RetransmitTimeout <= 1000)
+    {
+        pthread_mutex_lock(&lifecycle);
+        if (contacts[id].generation == owner.generation && !contacts[id].paused)
+            contacts[id].last_send_ms = BPLib_TIME_GetMonotonicTime();
+        pthread_mutex_unlock(&lifecycle);
+    }
+}
+
+BPLib_Status_t BPNode_LtpDrain(uint32 id)
+{
+    BPLib_Status_t status = BPLIB_SUCCESS;
+    for (unsigned i = 0; i < windows[id].count; ++i)
+    {
+        Transfer *job = windows[id].jobs[i];
+        /* Every joinable thread has a single owner. Never free a live image. */
+        bool joined = pthread_join(job->thread, NULL) == 0;
+        bool sent = joined && job->result == 0;
+        if (sent) expect_reply(job->owner, &job->config);
+        BPLib_Status_t done = BPLib_CLA_EgressComplete(&BPNode_AppData.BplibInst, job->ticket, sent);
+        if (!sent) status = BPLIB_CLA_IO_ERROR;
+        if (done != BPLIB_SUCCESS) status = done;
+        if (joined) free(job);
+        windows[id].jobs[i] = NULL;
+    }
+    windows[id].count = 0;
+    return status;
+}
+
+BPLib_Status_t BPNode_LtpSend(uint32 id, const void *wire, size_t size, int64_t ticket, bool *deferred)
 {
     const BPLib_CLA_ContactsSet_t *cfg = &BPNode_AppData.ConfigPtrs.ContactsConfigPtr->ContactSet[id];
     pthread_mutex_lock(&lifecycle);
     uint64_t local = contacts[id].rx ? contacts[id].engine : 0;
+    uint32_t width = contacts[id].width;
     SendOwner owner = {id, contacts[id].generation};
     BP_LtpOptions policy = contacts[id].options;
     int epp = 0;
@@ -273,16 +341,31 @@ BPLib_Status_t BPNode_LtpSend(uint32 id, const void *wire, size_t size)
         size = length;
     }
 #endif
+    if (deferred && width > 1)
+    {
+        if (!local || size > BP_LTP_MAX || windows[id].count >= width) return BPLIB_CLA_IO_ERROR;
+        Transfer *job = malloc(sizeof(*job) + size);
+        if (!job) return BPLIB_CLA_IO_ERROR;
+        job->owner = owner;
+        job->policy = policy;
+        job->config = *cfg;
+        job->local = local;
+        job->epp = epp;
+        job->size = size;
+        job->ticket = ticket;
+        memcpy(job->wire, wire, size);
+        if (pthread_create(&job->thread, NULL, transfer, job))
+        {
+            free(job);
+            return BPLIB_CLA_IO_ERROR;
+        }
+        windows[id].jobs[windows[id].count++] = job;
+        *deferred = true;
+        return windows[id].count == width ? BPNode_LtpDrain(id) : BPLIB_SUCCESS;
+    }
     if (BP_LtpTransfer(epp, cfg->ClaOutAddr, cfg->ClaOutPort, local, wire, size,
                        &policy, gate, &owner) != 0) return BPLIB_CLA_IO_ERROR;
 
-    /* Hint only. A successful LTP report cannot authorize BP release. */
-    if (cfg->RetransmitTimeout > 0 && cfg->RetransmitTimeout <= 1000)
-    {
-        pthread_mutex_lock(&lifecycle);
-        if (contacts[id].generation == owner.generation && !contacts[id].paused)
-            contacts[id].last_send_ms = BPLib_TIME_GetMonotonicTime();
-        pthread_mutex_unlock(&lifecycle);
-    }
+    expect_reply(owner, cfg);
     return BPLIB_SUCCESS;
 }

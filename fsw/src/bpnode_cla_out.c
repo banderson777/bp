@@ -140,6 +140,8 @@ CFE_Status_t BPNode_ClaOut_TaskInit(uint32 ContactId)
     return Status;
 }
 
+static int32 ProcessOutput(uint32 ContId, size_t *MsgSize, bool pipeline);
+
 /* Main loop for CLA Out task(s) */
 void BPNode_ClaOut_TaskMain(uint32 ContactId)
 {
@@ -172,13 +174,23 @@ void BPNode_ClaOut_TaskMain(uint32 ContactId)
                 (BPNode_AppData.ClaOutData[ContactId].BitsEgressed < 
                 BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.EgressBitsPerCycle))
         {
+#ifdef BPNODE_ENABLE_LTP
+            Status = ProcessOutput(ContactId, &BundleSize, true);
+#else
             Status = BPNode_ClaOut_ProcessBundleOutput(ContactId, &BundleSize);
+#endif
             if (Status == BPLIB_SUCCESS)
             {
                 BPNode_AppData.ClaOutData[ContactId].BitsEgressed += (BundleSize * BPNODE_BITS_PER_BYTE);
             }
         }
 
+#ifdef BPNODE_ENABLE_LTP
+        BPLib_Status_t drain = BPNode_LtpDrain(ContactId);
+        if (drain != BPLIB_SUCCESS)
+            BPLib_EM_SendEvent(BPNODE_CLA_OUT_LIB_LOAD_ERR_EID, BPLib_EM_EventType_ERROR,
+                               "[CLA Out #%d]: LTP window failed, error = %d", ContactId, drain);
+#endif
         #ifdef BPNODE_INCLUDE_PERFORMANCE_DEBUGS
         printf("Egressed %zu bits in %lld msec\n", BPNode_AppData.ClaOutData[ContactId].BitsEgressed,
                                   (long long)(BPLib_TIME_GetMonotonicTime() - StartTime));
@@ -204,6 +216,12 @@ void BPNode_ClaOut_TaskMain(uint32 ContactId)
 /* Receive bundles from CLA and send egress bundles to network CL */
 int32 BPNode_ClaOut_ProcessBundleOutput(uint32 ContId, size_t *MsgSize)
 {
+    return ProcessOutput(ContId, MsgSize, false);
+}
+
+static int32 ProcessOutput(uint32 ContId, size_t *MsgSize, bool pipeline)
+{
+    (void)pipeline;
     #ifdef DEFAULT_UDP_CLA
     CFE_PSP_IODriver_WritePacketBuffer_t WrBuf;
     #endif /* DEFAULT_UDP_CLA */
@@ -303,7 +321,14 @@ int32 BPNode_ClaOut_ProcessBundleOutput(uint32 ContId, size_t *MsgSize)
 #ifdef BPNODE_ENABLE_LTP
                 if (BPNode_AppData.BplibInst.ContCtxt[ContId].Config.CLAType == BPLib_LTP_CLA)
                 {
-                    Status = BPNode_LtpSend(ContId, BPNode_AppData.ClaOutData[ContId].OutBuffer.Payload, *MsgSize);
+                    bool deferred = false;
+                    Status = BPNode_LtpSend(ContId, BPNode_AppData.ClaOutData[ContId].OutBuffer.Payload,
+                                            *MsgSize, Ticket, pipeline ? &deferred : NULL);
+                    if (deferred)
+                    {
+                        CFE_MSG_SetSize(CFE_MSG_PTR(BPNode_AppData.ClaOutData[ContId].OutBuffer.TelemetryHeader), 0);
+                        return Status;
+                    }
                     break;
                 }
 #endif
