@@ -398,3 +398,22 @@ and directory syncs remain mandatory. The XFS results support keeping
 this option off by default. The change improved throughput against
 serial delivery in the pooled run but lost slightly against the old
 worker in a direct comparison.
+
+## Start LTP output writeback before staging its receipt
+
+26 December 2026 · Apache-2.0. Supersedes the staging order above for
+the optional single-part path. Use exclusive unbuffered writes to new
+temporary inodes and start the output data barrier as soon as the
+output bytes are ready. The caller prepares, syncs, installs and
+rereads the receipt, then syncs its directory. Always wait for the
+worker before closing its descriptor, including receipt failures.
+Both files use fdatasync. The caller performs the same barrier when
+the helper is unavailable. Install without replacement and require
+the output directory barrier before success. A crash can leave a
+valid receipt with missing output. Existing replay and EOF checks
+still reconcile those files. Use private single-writer directories.
+
+Keep BPNODE_LTP_OVERLAP_SYNC opt-in. In three matched 4 MiB trials on
+AlmaLinux XFS median encrypted throughput moved from 7.489 to 7.856
+Mbps with overlapping ranges. See the integration repository's
+[report and fault tests](https://github.com/banderson777/bpsec-bplib-integration/blob/main/docs/alma-delivery.md).

@@ -1134,7 +1134,7 @@ static void *sync_output_file(void *unused)
         if (output_sync.stop) break;
         int fd = output_sync.fd;
         pthread_mutex_unlock(&output_sync.lock);
-        int result = fsync(fd);
+        int result = fdatasync(fd);
         pthread_mutex_lock(&output_sync.lock);
         output_sync.result = result;
         output_sync.fd = -1;
@@ -1186,51 +1186,65 @@ void BPNode_DemoStopSync(void)
     pthread_mutex_unlock(&file_lock);
 }
 
-/* Stage both files before issuing either sync. Do not open an old
- * temporary inode for writing, even on retry after a crash. */
-static FILE *stage_single(const char *path, char *temporary, size_t capacity,
-                          const uint8_t *data, size_t length)
+/* Apache-2.0 local LTP optimization. Start writeback of the output
+ * before staging the receipt. Each temp file is a new inode. Use direct
+ * writes so there are no buffered bytes when the sync worker starts. */
+static int stage_single(const char *path, char *temporary, size_t capacity,
+                        const uint8_t *data, size_t length)
 {
     int n = snprintf(temporary, capacity, "%s.tmp", path);
-    if (n < 0 || (size_t)n >= capacity) return NULL;
-    if (unlink(temporary) && errno != ENOENT) return NULL;
-    int fd = open(temporary, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
-    if (fd < 0) return NULL;
-    FILE *file = fdopen(fd, "wb");
-    if (!file) { close(fd); return NULL; }
-    if (fwrite(data, 1, length, file) != length || fflush(file))
+    if (n < 0 || (size_t)n >= capacity) return -1;
+    if (unlink(temporary) && errno != ENOENT) return -1;
+    int fd = open(temporary, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+    if (fd < 0) return -1;
+    while (length)
     {
-        fclose(file);
-        return NULL;
+        ssize_t written = write(fd, data, length);
+        if (written < 0 && errno == EINTR) continue;
+        if (written <= 0) { close(fd); return -1; }
+        data += written;
+        length -= (size_t)written;
     }
-    return file;
+    return fd;
 }
 
-/* First single-part LTP delivery with file_lock held. Keep the receipt
- * rename behind its file barrier and output behind both file barriers
- * and the receipt directory barrier, including on helper failure. */
+/* Link without replacing an output created after the initial existence
+ * check. A failed barrier leaves replayable files and no success result.
+ * Both files are validated again at EOF by persist_segment. */
+static int publish_single(const char *temporary, const char *path)
+{
+#ifdef RENAME_NOREPLACE
+    if (!renameat2(AT_FDCWD, temporary, AT_FDCWD, path, RENAME_NOREPLACE)) return 0;
+    if (errno != ENOSYS && errno != EINVAL && errno != EOPNOTSUPP) return -1;
+#endif
+    if (link(temporary, path)) return -1;
+    return unlink(temporary);
+}
+
+/* First single-part LTP delivery with file_lock held. Never expose output
+ * before its file barrier and the durable, validated receipt. The borrowed
+ * output descriptor must remain open through worker completion on all exits. */
 static int deliver_single(const char *receipt, const char *output, const uint8_t *data,
                           size_t length, uint8_t *previous, size_t capacity)
 {
     char temporary[144], pending[144];
-    FILE *file = stage_single(output, temporary, sizeof(temporary), data + 40, length - 40);
-    if (!file) return -1;
-    FILE *record = stage_single(receipt, pending, sizeof(pending), data, length);
-    if (!record) { fclose(file); return -1; }
-    bool started = begin_output_sync(fileno(file));
-    int result = fsync(fileno(record));
-    if (fclose(record)) result = -1;
-    if (!result && rename(pending, receipt)) result = -1;
+    int file = stage_single(output, temporary, sizeof(temporary), data + 40, length - 40);
+    if (file < 0) return -1;
+    bool started = begin_output_sync(file);
+    int record = stage_single(receipt, pending, sizeof(pending), data, length);
+    int result = record < 0 ? -1 : fdatasync(record);
+    if (record >= 0 && close(record)) result = -1;
+    if (!result && publish_single(pending, receipt)) result = -1;
     size_t actual;
     if (!result && (read_file(receipt, previous, capacity, &actual) ||
                     actual != length || memcmp(previous, data, length))) result = -1;
     if (!result && sync_dir("receipts")) result = -1;
-    /* Even a failed receipt must wait before closing the borrowed fd. */
-    if (started ? finish_output_sync() : fsync(fileno(file))) result = -1;
-    if (fclose(file)) result = -1;
-    if (result || rename(temporary, output)) return -1;
+    if (started ? finish_output_sync() : fdatasync(file)) result = -1;
+    if (close(file)) result = -1;
+    if (result || publish_single(temporary, output)) return -1;
     return sync_dir("output");
 }
+
 #endif
 
 /* Accept one authenticated, borrowed ADU while file_lock is held.
