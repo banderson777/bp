@@ -10,20 +10,71 @@
 #endif
 #include <pthread.h>
 #include <string.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <stdlib.h>
+#include <unistd.h>
 
 /* Only nonblocking channel operations run under this lock. Never hold it
  * through security processing, application callbacks or queue admission. */
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static BP_EppLink *links[BPLIB_MAX_NUM_CONTACTS];
 
+static struct
+{
+    int watch;
+    uint64_t generation;
+    unsigned budget;
+} turns[BPLIB_MAX_NUM_CONTACTS];
+
+/* The explicit worker cadence keeps one direct packet per wakeup. */
+static unsigned receive_budget(void)
+{
+    const char *value = getenv("BPNODE_EPP_RX_BUDGET");
+    if (!value) return 4;
+    if (!*value || value[strspn(value, "0123456789")]) return 0;
+    unsigned long n = strtoul(value, NULL, 10);
+    return n <= 32 ? (unsigned)n : 0;
+}
+
+/* Wait on a borrowed readiness watch outside the lifecycle lock. Contact
+ * teardown can release its port immediately. Discard stale wakeups. */
+unsigned BPNode_EppTurn(uint32 id)
+{
+    if (id >= BPLIB_MAX_NUM_CONTACTS) return 0;
+    pthread_mutex_lock(&lock);
+    unsigned budget = links[id] ? turns[id].budget : 0;
+    uint64_t generation = turns[id].generation;
+    int watch = -1;
+    if (budget && turns[id].watch >= 0)
+        watch = fcntl(turns[id].watch, F_DUPFD_CLOEXEC, 0);
+    pthread_mutex_unlock(&lock);
+    if (watch < 0) return budget; /* paced mode or nonblocking fallback */
+    struct pollfd pfd = {.fd = watch, .events = POLLIN};
+    int ready = poll(&pfd, 1, 10);
+    close(watch);
+    if (ready <= 0 || !(pfd.revents & POLLIN)) return 0;
+    pthread_mutex_lock(&lock);
+    bool current = generation == turns[id].generation && links[id];
+    pthread_mutex_unlock(&lock);
+    return current ? budget : 0;
+}
+
 BPLib_Status_t BPNode_EppStart(uint32 id)
 {
+    unsigned budget = receive_budget();
+    if (!budget || id >= BPLIB_MAX_NUM_CONTACTS) return BPLIB_CLA_IO_ERROR;
     const BPLib_CLA_ContactsSet_t *cfg = &BPNode_AppData.ConfigPtrs.ContactsConfigPtr->ContactSet[id];
     if (!cfg->ClaInPort || !memchr(cfg->ClaInAddr, 0, sizeof(cfg->ClaInAddr)) ||
         !memchr(cfg->ClaOutAddr, 0, sizeof(cfg->ClaOutAddr))) return BPLIB_CLA_IO_ERROR;
     pthread_mutex_lock(&lock);
     if (!links[id])
+    {
         links[id] = BP_EppOpen(cfg->ClaInAddr, cfg->ClaInPort, cfg->ClaOutAddr, cfg->ClaOutPort);
+        bool paced = getenv("BPNODE_WORKER_SLEEP_MS") != NULL;
+        turns[id].watch = paced ? -1 : BP_EppWatch(links[id]);
+        turns[id].budget = paced ? 1 : budget;
+    }
     int ready = links[id] != NULL;
     pthread_mutex_unlock(&lock);
     return ready ? BPLIB_SUCCESS : BPLIB_CLA_IO_ERROR;
@@ -32,6 +83,8 @@ BPLib_Status_t BPNode_EppStart(uint32 id)
 void BPNode_EppStop(uint32 id)
 {
     pthread_mutex_lock(&lock);
+    if (links[id] && turns[id].watch >= 0) close(turns[id].watch);
+    ++turns[id].generation;
     BP_EppClose(links[id]);
     links[id] = NULL;
     pthread_mutex_unlock(&lock);

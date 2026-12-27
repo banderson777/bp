@@ -199,11 +199,25 @@ void BPNode_ClaIn_TaskMain(uint32 ContactId)
         }
 #endif
         uint32 Rechecks = 0;
+#ifdef BPNODE_ENABLE_EPP
+        const bool IsEpp = BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.CLAType == BPLib_EPP_CLA;
+        unsigned EppCredits = 0;
+        if (IsEpp && BPNode_AppData.ClaInData[ContactId].BitsIngressed <
+                     BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.IngressBitsPerCycle)
+            EppCredits = BPNode_EppTurn(ContactId);
+#endif
 
         while (Status == BPLIB_SUCCESS &&
                 (BPNode_AppData.ClaInData[ContactId].BitsIngressed <
                 BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.IngressBitsPerCycle))
         {
+#ifdef BPNODE_ENABLE_EPP
+            if (IsEpp)
+            {
+                if (!EppCredits) break;
+                --EppCredits;
+            }
+#endif
             Status = BPNode_ClaIn_ProcessBundleInput(ContactId, &BundleSize);
             if (Status == BPLIB_SUCCESS)
             {

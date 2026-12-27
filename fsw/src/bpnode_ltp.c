@@ -29,6 +29,7 @@ static struct
     BP_LtpOptions options;
     bool paused;
     uint32_t width;
+    uint32_t rx_budget;
 #ifdef BPNODE_ENABLE_EPP
     int epp;
 #endif
@@ -110,8 +111,9 @@ static int gate(void *context)
 BPLib_Status_t BPNode_LtpStart(uint32 id)
 {
     BP_LtpOptions policy;
-    uint32_t width = 1;
+    uint32_t width = 1, rx_budget = 32;
     if (id >= BPLIB_MAX_NUM_CONTACTS || options(id, &policy) ||
+        setting(id, "RX_BUDGET", &rx_budget) || rx_budget < 1 || rx_budget > 32 ||
         setting(id, "TX_WINDOW", &width) || width < 1 || width > 8) return BPLIB_CLA_IO_ERROR;
     const BPLib_CLA_ContactsSet_t *cfg = &BPNode_AppData.ConfigPtrs.ContactsConfigPtr->ContactSet[id];
     if (!memchr(cfg->ClaInAddr, 0, sizeof(cfg->ClaInAddr)) ||
@@ -163,6 +165,7 @@ BPLib_Status_t BPNode_LtpStart(uint32 id)
         contacts[id].last_send_ms = -1;
         contacts[id].options = policy;
         contacts[id].width = width;
+        contacts[id].rx_budget = rx_budget;
         contacts[id].engine = local;
     }
     int ready = contacts[id].rx != NULL;
@@ -225,7 +228,7 @@ BPLib_Status_t BPNode_LtpReceive(uint32 id, size_t *size)
     const size_t capacity = sizeof(BPNode_AppData.ClaInData[id].PSP_Buffer);
     pthread_mutex_lock(&lifecycle);
     uint64_t gen = contacts[id].generation;
-    int n = BP_LtpPollBurst(contacts[id].rx, wire, capacity);
+    int n = BP_LtpPollLimited(contacts[id].rx, wire, capacity, contacts[id].rx_budget);
     pthread_mutex_unlock(&lifecycle);
     if (n <= 0) return n ? BPLIB_CLA_IO_ERROR : BPLIB_TIMEOUT;
 

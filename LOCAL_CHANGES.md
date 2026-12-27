@@ -417,3 +417,22 @@ Keep BPNODE_LTP_OVERLAP_SYNC opt-in. In three matched 4 MiB trials on
 AlmaLinux XFS median encrypted throughput moved from 7.489 to 7.856
 Mbps with overlapping ranges. See the integration repository's
 [report and fault tests](https://github.com/banderson777/bpsec-bplib-integration/blob/main/docs/alma-delivery.md).
+
+## Bounded packet reception on Linux
+
+With BPNODE_ENABLE_EPP, a scheduled CLA input turn waits up to 10 ms for
+an active EPP socket outside the channel lock. A separate readiness watch
+allows contact closure to release the UDP port while the worker waits.
+The worker rejects stale wakeups and still observes the ingress bit limit.
+BPNODE_EPP_RX_BUDGET selects 1 through 32 packets per turn (default 4).
+Explicit BPNODE_WORKER_SLEEP_MS keeps the paced one-packet path.
+
+With BPNODE_ENABLE_LTP, BPNODE_LTP_RX_BUDGET selects 1 through 32 datagrams
+per receive poll (default 32). Append _<contact number> to override it per
+contact. A poll returns after one bundle admission even with unused budget.
+Session windows, control priority and retransmission deadlines remain separate.
+
+Build with the matching bplib_epp_cla and bplib_ltp_cla integration sources.
+Run the epp, ltp, ltp_reply and bpnode_ingress regressions. See the
+[AlmaLinux measurements](https://github.com/banderson777/bpsec-bplib-integration/blob/main/docs/alma-matched.md)
+for the adapter benchmark and its limits. These additions are Apache-2.0.
