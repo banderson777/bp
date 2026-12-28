@@ -13,6 +13,7 @@
 #include <fcntl.h>
 #include <poll.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include <unistd.h>
 
 /* Only nonblocking channel operations run under this lock. Never hold it
@@ -37,6 +38,25 @@ static unsigned receive_budget(void)
     return n <= 32 ? (unsigned)n : 0;
 }
 
+#ifdef BPNODE_ENABLE_SPP
+/* Read a per-contact override first. Do not silently substitute a larger
+ * allocation or worker allowance for an invalid limit. */
+static bool spp_limit(const char *name, uint32 id, unsigned fallback, unsigned max, unsigned *out)
+{
+    char key[64];
+    int n = snprintf(key, sizeof(key), "%s_%u", name, (unsigned)id);
+    if (n < 0 || (size_t)n >= sizeof(key)) return false;
+    const char *value = getenv(key);
+    if (!value) value = getenv(name);
+    if (!value) { *out = fallback; return true; }
+    if (!*value || value[strspn(value, "0123456789")]) return false;
+    unsigned long parsed = strtoul(value, NULL, 10);
+    if (parsed > max) return false;
+    *out = (unsigned)parsed;
+    return true;
+}
+#endif
+
 /* Wait on a borrowed readiness watch outside the lifecycle lock. Contact
  * teardown can release its port immediately. Discard stale wakeups. */
 unsigned BPNode_EppTurn(uint32 id)
@@ -46,8 +66,23 @@ unsigned BPNode_EppTurn(uint32 id)
     unsigned budget = links[id] ? turns[id].budget : 0;
     uint64_t generation = turns[id].generation;
     int watch = -1;
+#ifdef BPNODE_ENABLE_SPP
+    /* A previous turn may have emptied the kernel queue without exhausting
+     * the software FIFO. Never sleep on an empty socket in that case. */
+    if (budget && (BP_SppQueued(links[id]) || turns[id].watch < 0))
+    {
+        BP_SppPrefetch(links[id]);
+        pthread_mutex_unlock(&lock);
+        return budget;
+    }
+#endif
     if (budget && turns[id].watch >= 0)
+    {
         watch = fcntl(turns[id].watch, F_DUPFD_CLOEXEC, 0);
+#ifdef BPNODE_ENABLE_SPP
+        if (watch < 0) BP_SppPrefetch(links[id]);
+#endif
+    }
     pthread_mutex_unlock(&lock);
     if (watch < 0) return budget; /* paced mode or nonblocking fallback */
     struct pollfd pfd = {.fd = watch, .events = POLLIN};
@@ -56,6 +91,9 @@ unsigned BPNode_EppTurn(uint32 id)
     if (ready <= 0 || !(pfd.revents & POLLIN)) return 0;
     pthread_mutex_lock(&lock);
     bool current = generation == turns[id].generation && links[id];
+#ifdef BPNODE_ENABLE_SPP
+    if (current) BP_SppPrefetch(links[id]);
+#endif
     pthread_mutex_unlock(&lock);
     return current ? budget : 0;
 }
@@ -67,23 +105,51 @@ BPLib_Status_t BPNode_EppStart(uint32 id)
     const BPLib_CLA_ContactsSet_t *cfg = &BPNode_AppData.ConfigPtrs.ContactsConfigPtr->ContactSet[id];
     if (!cfg->ClaInPort || !memchr(cfg->ClaInAddr, 0, sizeof(cfg->ClaInAddr)) ||
         !memchr(cfg->ClaOutAddr, 0, sizeof(cfg->ClaOutAddr))) return BPLIB_CLA_IO_ERROR;
+    bool paced = getenv("BPNODE_WORKER_SLEEP_MS") != NULL;
+#ifdef BPNODE_ENABLE_SPP
+    unsigned slots = 0, bytes = 0;
+    if (cfg->CLAType == BPLib_SPP_CLA)
+    {
+        unsigned fallback = getenv("BPNODE_EPP_RX_BUDGET") ? budget : 8;
+        if (!spp_limit("BPNODE_SPP_RX_BUDGET", id, fallback, 32, &budget) || !budget ||
+            !spp_limit("BPNODE_SPP_RX_SLOTS", id, 128, BP_SPP_RX_MAX_SLOTS, &slots) ||
+            !spp_limit("BPNODE_SPP_RCVBUF", id, 212992, BP_SPP_RX_MAX_BYTES, &bytes))
+            return BPLIB_CLA_IO_ERROR;
+        if (paced) slots = 0;
+    }
+#endif
+#if defined(BPNODE_ENABLE_FIVE_NODE_DEMO) && defined(BPNODE_ENABLE_SPP)
+    int reported = -1;
+#endif
     pthread_mutex_lock(&lock);
     if (!links[id])
     {
         links[id] = BP_EppOpen(cfg->ClaInAddr, cfg->ClaInPort, cfg->ClaOutAddr, cfg->ClaOutPort);
 #ifdef BPNODE_ENABLE_SPP
-        if (cfg->CLAType == BPLib_SPP_CLA && BP_SppConfigure(links[id], cfg->SppApid, cfg->SppType))
+        if (cfg->CLAType == BPLib_SPP_CLA)
         {
-            BP_EppClose(links[id]);
-            links[id] = NULL;
+            int effective = BP_SppConfigure(links[id], cfg->SppApid, cfg->SppType) ? -1 :
+                            BP_SppBuffer(links[id], slots, bytes);
+            if (effective < 0)
+            {
+                BP_EppClose(links[id]);
+                links[id] = NULL;
+            }
+#ifdef BPNODE_ENABLE_FIVE_NODE_DEMO
+            else reported = effective;
+#endif
         }
 #endif
-        bool paced = getenv("BPNODE_WORKER_SLEEP_MS") != NULL;
         turns[id].watch = paced ? -1 : BP_EppWatch(links[id]);
         turns[id].budget = paced ? 1 : budget;
     }
     int ready = links[id] != NULL;
     pthread_mutex_unlock(&lock);
+#if defined(BPNODE_ENABLE_FIVE_NODE_DEMO) && defined(BPNODE_ENABLE_SPP)
+    if (reported >= 0)
+        printf("SPP receive contact=%u budget=%u slots=%u rcvbuf=%d\n",
+               (unsigned)id, paced ? 1 : budget, slots, reported);
+#endif
     return ready ? BPLIB_SUCCESS : BPLIB_CLA_IO_ERROR;
 }
 

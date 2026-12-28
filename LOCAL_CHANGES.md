@@ -444,8 +444,27 @@ direct packet workers. Set `CLAType=BPLib_SPP_CLA`, `SppApid` (0–2046),
 `SppType` (0 or 1), both IPv4 addresses and both ports on the contact.
 Rebuild the matching BPLib, cFE tables, application and integration
 library together. Contact start binds one connected packet service and
-starts the sequence at zero. Teardown releases the socket. The bounded
-receive allowance uses `BPNODE_EPP_RX_BUDGET` (1–32, default 4).
+starts the sequence at zero. Teardown releases the socket.
+
+The SPP ingress worker reads up to 32 nonblocking datagrams ahead into a
+bounded FIFO per active contact. It services queued records without waiting
+for socket readiness and still applies the scheduled ingress bit limit.
+The slot buffer is volatile. Only the existing durable custody processing
+can release an upstream offer.
+
+| Environment setting | Default | Allowed values |
+|---|---:|---|
+| `BPNODE_SPP_RX_BUDGET` | 8 | 1–32 BP handoffs per scheduled turn |
+| `BPNODE_SPP_RX_SLOTS` | 128 | 0–256 records, zero disables read-ahead |
+| `BPNODE_SPP_RCVBUF` | 212992 | 0–16777216 bytes, zero keeps the kernel default |
+
+A suffix such as `_0` overrides the node setting on that contact. A supplied
+`BPNODE_EPP_RX_BUDGET` remains a fallback for the SPP budget. Explicit
+`BPNODE_WORKER_SLEEP_MS` retains one packet per wake without prefetch.
+Invalid limits fail contact startup. Each slot costs 17,004 bytes on
+x86-64. Linux may cap or double the socket request. See the
+[queue measurements and sizing guide](https://github.com/banderson777/bpsec-bplib-integration/blob/main/docs/spp-receive.md).
+
 The [five-node runbook](https://github.com/banderson777/bpsec-bplib-integration/blob/main/docs/spp-flight.md)
 covers the Linux provider, signed custody and keyless ION leg. No radio
 or link-layer driver is included.
