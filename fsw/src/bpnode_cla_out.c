@@ -291,6 +291,11 @@ static int32 ProcessOutput(uint32 ContId, size_t *MsgSize, bool pipeline)
                 break;
             /* An omitted transport must never complete a ticket successfully.
              * Enabled transports share the demo transforms below. */
+#ifndef BPNODE_ENABLE_SPP
+            case BPLib_SPP_CLA:
+                Status = BPLIB_CLA_IO_ERROR;
+                break;
+#endif
 #ifndef BPNODE_ENABLE_EPP
             case BPLib_EPP_CLA:
 #endif
@@ -300,6 +305,9 @@ static int32 ProcessOutput(uint32 ContId, size_t *MsgSize, bool pipeline)
 #if !defined(BPNODE_ENABLE_EPP) || !defined(BPNODE_ENABLE_LTP)
                 Status = BPLIB_CLA_IO_ERROR;
                 break;
+#endif
+#ifdef BPNODE_ENABLE_SPP
+            case BPLib_SPP_CLA:
 #endif
 #ifdef BPNODE_ENABLE_EPP
             case BPLib_EPP_CLA:
@@ -333,7 +341,8 @@ static int32 ProcessOutput(uint32 ContId, size_t *MsgSize, bool pipeline)
                 }
 #endif
 #ifdef BPNODE_ENABLE_EPP
-                if (BPNode_AppData.BplibInst.ContCtxt[ContId].Config.CLAType == BPLib_EPP_CLA)
+                if (BPNode_AppData.BplibInst.ContCtxt[ContId].Config.CLAType == BPLib_EPP_CLA ||
+                    BPNode_AppData.BplibInst.ContCtxt[ContId].Config.CLAType == BPLib_SPP_CLA)
                 {
                     Status = BPNode_EppSend(ContId, BPNode_AppData.ClaOutData[ContId].OutBuffer.Payload, *MsgSize);
                     break;
@@ -433,6 +442,7 @@ BPLib_Status_t BPNode_ClaOut_Setup(uint32 ContactId)
             break;
         case BPLib_LTP_CLA:
             break;
+        case BPLib_SPP_CLA:
         case BPLib_EPP_CLA:
             break;
         case BPLib_TCP_CLA:
@@ -483,6 +493,7 @@ BPLib_Status_t BPNode_ClaOut_Start(uint32 ContactId)
             break;
         case BPLib_LTP_CLA:
             break;
+        case BPLib_SPP_CLA:
         case BPLib_EPP_CLA:
             break;
         case BPLib_TCP_CLA:
@@ -530,6 +541,7 @@ BPLib_Status_t BPNode_ClaOut_Stop(uint32 ContactId)
             break;
         case BPLib_LTP_CLA:
             break;
+        case BPLib_SPP_CLA:
         case BPLib_EPP_CLA:
             break;
         case BPLib_TCP_CLA:
@@ -559,6 +571,7 @@ void BPNode_ClaOut_Teardown(uint32 ContactId)
             break;
         case BPLib_LTP_CLA:
             break;
+        case BPLib_SPP_CLA:
         case BPLib_EPP_CLA:
             break;
         case BPLib_TCP_CLA:

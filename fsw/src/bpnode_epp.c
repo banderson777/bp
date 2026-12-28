@@ -71,6 +71,13 @@ BPLib_Status_t BPNode_EppStart(uint32 id)
     if (!links[id])
     {
         links[id] = BP_EppOpen(cfg->ClaInAddr, cfg->ClaInPort, cfg->ClaOutAddr, cfg->ClaOutPort);
+#ifdef BPNODE_ENABLE_SPP
+        if (cfg->CLAType == BPLib_SPP_CLA && BP_SppConfigure(links[id], cfg->SppApid, cfg->SppType))
+        {
+            BP_EppClose(links[id]);
+            links[id] = NULL;
+        }
+#endif
         bool paced = getenv("BPNODE_WORKER_SLEEP_MS") != NULL;
         turns[id].watch = paced ? -1 : BP_EppWatch(links[id]);
         turns[id].budget = paced ? 1 : budget;

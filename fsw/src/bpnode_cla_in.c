@@ -200,7 +200,8 @@ void BPNode_ClaIn_TaskMain(uint32 ContactId)
 #endif
         uint32 Rechecks = 0;
 #ifdef BPNODE_ENABLE_EPP
-        const bool IsEpp = BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.CLAType == BPLib_EPP_CLA;
+        const BPLib_CLA_Type_t type = BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.CLAType;
+        const bool IsEpp = type == BPLib_EPP_CLA || type == BPLib_SPP_CLA;
         unsigned EppCredits = 0;
         if (IsEpp && BPNode_AppData.ClaInData[ContactId].BitsIngressed <
                      BPNode_AppData.BplibInst.ContCtxt[ContactId].Config.IngressBitsPerCycle)
@@ -423,6 +424,9 @@ int32 BPNode_ClaIn_ProcessBundleInput(uint32 ContId, size_t *BundleSize)
             BpStatus = BPNode_LtpReceive(ContId, BundleSize);
 #endif
             break;
+#ifdef BPNODE_ENABLE_SPP
+        case BPLib_SPP_CLA:
+#endif
         case BPLib_EPP_CLA:
 #ifdef BPNODE_ENABLE_EPP
             BpStatus = BPNode_EppReceive(ContId, BundleSize);
@@ -541,6 +545,11 @@ BPLib_Status_t BPNode_ClaIn_Setup(uint32 ContactId)
             Status = BPLIB_CLA_IO_ERROR;
 #endif
             break;
+        case BPLib_SPP_CLA:
+#ifndef BPNODE_ENABLE_SPP
+            Status = BPLIB_CLA_IO_ERROR;
+            break;
+#endif
         case BPLib_EPP_CLA:
 #ifndef BPNODE_ENABLE_EPP
             Status = BPLIB_CLA_IO_ERROR;
@@ -637,6 +646,9 @@ BPLib_Status_t BPNode_ClaIn_Start(uint32 ContactId)
             Status = BPLIB_CLA_IO_ERROR;
 #endif
             break;
+#ifdef BPNODE_ENABLE_SPP
+        case BPLib_SPP_CLA:
+#endif
         case BPLib_EPP_CLA:
 #ifdef BPNODE_ENABLE_EPP
             Status = BPNode_EppStart(ContactId);
@@ -747,6 +759,9 @@ BPLib_Status_t BPNode_ClaIn_Stop(uint32 ContactId)
 #endif
             break;
 
+#ifdef BPNODE_ENABLE_SPP
+        case BPLib_SPP_CLA:
+#endif
         case BPLib_EPP_CLA:
 #ifdef BPNODE_ENABLE_EPP
             BPNode_EppStop(ContactId);

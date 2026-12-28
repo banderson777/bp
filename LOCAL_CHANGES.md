@@ -436,3 +436,16 @@ Build with the matching bplib_epp_cla and bplib_ltp_cla integration sources.
 Run the epp, ltp, ltp_reply and bpnode_ingress regressions. See the
 [AlmaLinux measurements](https://github.com/banderson777/bpsec-bplib-integration/blob/main/docs/alma-matched.md)
 for the adapter benchmark and its limits. These additions are Apache-2.0.
+
+## Direct SPP contacts
+
+`BPNODE_ENABLE_SPP=ON` includes the managed SPP codec and the existing
+direct packet workers. Set `CLAType=BPLib_SPP_CLA`, `SppApid` (0–2046),
+`SppType` (0 or 1), both IPv4 addresses and both ports on the contact.
+Rebuild the matching BPLib, cFE tables, application and integration
+library together. Contact start binds one connected packet service and
+starts the sequence at zero. Teardown releases the socket. The bounded
+receive allowance uses `BPNODE_EPP_RX_BUDGET` (1–32, default 4).
+The [five-node runbook](https://github.com/banderson777/bpsec-bplib-integration/blob/main/docs/spp-flight.md)
+covers the Linux provider, signed custody and keyless ION leg. No radio
+or link-layer driver is included.

@@ -448,8 +448,28 @@ CFE_Status_t BPNode_DemoConfigure(void)
     if (read_file("session", session, sizeof(session), &length) || length != sizeof(session)) return CFE_ES_BAD_ARGUMENT;
     /* Configure authenticated return traffic separately from payload
      * BPSec. Supplying even one hop key requests this profile. */
-    const char *up = getenv("BPNODE_DEMO_EPP_UPSTREAM_BIB_KEY_FILE");
-    const char *down = getenv("BPNODE_DEMO_EPP_DOWNSTREAM_BIB_KEY_FILE");
+    const char *spp = getenv("BPNODE_DEMO_SPP");
+    const char *kind = getenv("BPNODE_DEMO_SPP_TYPE");
+    const char *next_peer = getenv("BPNODE_DEMO_SPP_NEXT_CUSTODIAN");
+    if (!spp && (kind || next_peer || getenv("BPNODE_DEMO_SPP_UPSTREAM_BIB_KEY_FILE") ||
+                 getenv("BPNODE_DEMO_SPP_DOWNSTREAM_BIB_KEY_FILE"))) return CFE_ES_BAD_ARGUMENT;
+    if (spp)
+    {
+#ifndef BPNODE_ENABLE_SPP
+        return CFE_ES_BAD_ARGUMENT;
+#else
+        if (!*spp || spp[strspn(spp, "0123456789")] || strtoul(spp, NULL, 10) > 2046 ||
+            !kind || (strcmp(kind, "0") && strcmp(kind, "1")) ||
+            getenv("BPNODE_DEMO_EPP") || getenv("BPNODE_DEMO_LTP") ||
+            getenv("BPNODE_DEMO_EPP_UPSTREAM_BIB_KEY_FILE") ||
+            getenv("BPNODE_DEMO_EPP_DOWNSTREAM_BIB_KEY_FILE") ||
+            (next_peer && (!*next_peer || next_peer[strspn(next_peer, "0123456789")] ||
+                           strtoul(next_peer, NULL, 10) > 50))) return CFE_ES_BAD_ARGUMENT;
+#endif
+    }
+    const char *up = getenv(spp ? "BPNODE_DEMO_SPP_UPSTREAM_BIB_KEY_FILE" : "BPNODE_DEMO_EPP_UPSTREAM_BIB_KEY_FILE");
+    const char *down = getenv(spp ? "BPNODE_DEMO_SPP_DOWNSTREAM_BIB_KEY_FILE" : "BPNODE_DEMO_EPP_DOWNSTREAM_BIB_KEY_FILE");
+    if (spp && !up && !down) return CFE_ES_BAD_ARGUMENT;
     const char *ltp_up = getenv("BPNODE_DEMO_LTP_UPSTREAM_BIB_KEY_FILE");
     const char *ltp_down = getenv("BPNODE_DEMO_LTP_DOWNSTREAM_BIB_KEY_FILE");
     /* LTP over EPI 1 still uses LTP keys. Reject ambiguous or incomplete
@@ -471,7 +491,7 @@ CFE_Status_t BPNode_DemoConfigure(void)
 #if !defined(BPNODE_ENABLE_EPP) && !defined(BPNODE_ENABLE_LTP)
         return CFE_ES_BAD_ARGUMENT;
 #else
-        if ((!getenv("BPNODE_DEMO_EPP") && !getenv("BPNODE_DEMO_LTP")) ||
+        if ((!spp && !getenv("BPNODE_DEMO_EPP") && !getenv("BPNODE_DEMO_LTP")) ||
             lunar || combined || bib_only || integrity_path || getenv("BPNODE_DEMO_PQ") ||
             getenv("BPNODE_DEMO_PLAIN_SINK") || getenv("BPNODE_DEMO_OMIT_BCB") ||
             getenv("BPNODE_DEMO_LEGACY_CCS_PEER") || protected_destination_node != 50)
@@ -502,8 +522,10 @@ CFE_Status_t BPNode_DemoConfigure(void)
         explicit_bzero(prior_key, sizeof(prior_key));
         explicit_bzero(next, sizeof(next));
         if (failed) return CFE_ES_BAD_ARGUMENT;
+        if (next_peer && BPLib_BSL_NextCustodian((unsigned)strtoul(next_peer, NULL, 10)))
+            return CFE_ES_BAD_ARGUMENT;
         signed_packet = true;
-        printf("DEMO %s authenticated custody enabled at node=%u\n", getenv("BPNODE_DEMO_LTP") ? "LTP" : "EPP", node);
+        printf("DEMO %s authenticated custody enabled at node=%u\n", getenv("BPNODE_DEMO_LTP") ? "LTP" : getenv("BPNODE_DEMO_SPP") ? "SPP" : "EPP", node);
 #endif
     }
     else if (getenv("BPNODE_DEMO_PQ"))
@@ -730,11 +752,20 @@ CFE_Status_t BPNode_DemoConfigure(void)
 #if defined(BPNODE_ENABLE_LTP) || defined(BPNODE_ENABLE_EPP)
         /* Each link uses separate UDP ports for data and returning BP custody
          * signals. LTP report/ACK traffic goes to the sending socket itself. */
-        if ((getenv("BPNODE_DEMO_LTP") || getenv("BPNODE_DEMO_EPP")) && contact < contact_count)
+        if ((spp || getenv("BPNODE_DEMO_LTP") || getenv("BPNODE_DEMO_EPP")) && contact < contact_count)
         {
             entry->CLAType = getenv("BPNODE_DEMO_LTP") ? BPLib_LTP_CLA : BPLib_EPP_CLA;
             strcpy(entry->ClaInAddr, "127.0.0.1");
             strcpy(entry->ClaOutAddr, "127.0.0.1");
+            if (spp)
+            {
+                if (base > 65520) return CFE_ES_BAD_ARGUMENT;
+                entry->CLAType = BPLib_SPP_CLA;
+                entry->SppApid = (uint16_t)strtoul(spp, NULL, 10);
+                entry->SppType = (uint8_t)(kind[0] - '0');
+                entry->RetransmitTimeout = 1000;
+                printf("DEMO SPP contact=%u apid=%u type=%u\n", contact, entry->SppApid, entry->SppType);
+            }
             if (entry->ClaInPort) entry->ClaOutPort = entry->ClaInPort + 10;
             else entry->ClaInPort = entry->ClaOutPort + 10;
             if (radio_base)
@@ -1342,10 +1373,10 @@ BPLib_Status_t BPNode_DemoPacketPolicy(uint32 id, bool outgoing, const void *wir
     {
         if (BPLib_BSL_EppCcs(outgoing, wire, size, output, capacity, length))
         {
-            fprintf(stderr, "DEMO %s rejected %s CCS at node=%u\n", getenv("BPNODE_DEMO_LTP") ? "LTP" : "EPP", outgoing ? "outbound" : "inbound", node);
+            fprintf(stderr, "DEMO %s rejected %s CCS at node=%u\n", getenv("BPNODE_DEMO_LTP") ? "LTP" : getenv("BPNODE_DEMO_SPP") ? "SPP" : "EPP", outgoing ? "outbound" : "inbound", node);
             return BPLIB_CLA_IO_ERROR;
         }
-        printf("DEMO %s %s CCS at node=%u\n", getenv("BPNODE_DEMO_LTP") ? "LTP" : "EPP", outgoing ? "signed" : "verified", node);
+        printf("DEMO %s %s CCS at node=%u\n", getenv("BPNODE_DEMO_LTP") ? "LTP" : getenv("BPNODE_DEMO_SPP") ? "SPP" : "EPP", outgoing ? "signed" : "verified", node);
         return BPLIB_SUCCESS;
     }
     /* Decode the primary with the same parser used by normal ingress.

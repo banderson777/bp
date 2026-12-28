@@ -60,7 +60,12 @@ if(BPNODE_ENABLE_LTP)
 endif()
 
 option(BPNODE_ENABLE_EPP "Include the CCSDS EPP convergence layer and Linux packet channel" OFF)
-if(BPNODE_ENABLE_EPP)
+option(BPNODE_ENABLE_SPP "Enable managed direct SPP contacts" OFF)
+if(BPNODE_ENABLE_SPP)
+  target_sources(bpnode PRIVATE ../integration/bplib_spp_cla.c)
+  target_compile_definitions(bpnode PRIVATE BPNODE_ENABLE_SPP)
+endif()
+if(BPNODE_ENABLE_EPP OR BPNODE_ENABLE_SPP)
   target_sources(bpnode PRIVATE fsw/src/bpnode_epp.c ../integration/bplib_epp_cla.c)
   # F_DUPFD_CLOEXEC is a POSIX.1-2008 interface under strict C mode.
   set_property(SOURCE fsw/src/bpnode_epp.c APPEND PROPERTY COMPILE_DEFINITIONS _POSIX_C_SOURCE=200809L)
