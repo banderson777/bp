@@ -50,6 +50,8 @@ target_sources(bpnode PRIVATE
 option(BPNODE_ENABLE_LTP "Include the Linux LTP/UDP convergence layer" OFF)
 if(BPNODE_ENABLE_LTP)
   target_sources(bpnode PRIVATE fsw/src/bpnode_ltp.c ../integration/bplib_ltp_cla.c)
+  # The shared Linux LTP adapter uses C11 thread-local traffic classes.
+  set_property(SOURCE ../integration/bplib_ltp_cla.c APPEND PROPERTY COMPILE_OPTIONS -std=c11)
   target_compile_definitions(bpnode PRIVATE BPNODE_ENABLE_LTP)
   option(BPNODE_LTP_OVERLAP_SYNC "Experimentally overlap demo LTP output and receipt syncs" OFF)
   if(BPNODE_ENABLE_FIVE_NODE_DEMO AND BPNODE_LTP_OVERLAP_SYNC)
@@ -60,6 +62,8 @@ endif()
 option(BPNODE_ENABLE_EPP "Include the CCSDS EPP convergence layer and Linux packet channel" OFF)
 if(BPNODE_ENABLE_EPP)
   target_sources(bpnode PRIVATE fsw/src/bpnode_epp.c ../integration/bplib_epp_cla.c)
+  # F_DUPFD_CLOEXEC is a POSIX.1-2008 interface under strict C mode.
+  set_property(SOURCE fsw/src/bpnode_epp.c APPEND PROPERTY COMPILE_DEFINITIONS _POSIX_C_SOURCE=200809L)
   target_compile_definitions(bpnode PRIVATE BPNODE_ENABLE_EPP)
 endif()
 

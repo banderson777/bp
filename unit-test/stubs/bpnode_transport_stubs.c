@@ -141,6 +141,13 @@ void BPNode_EppStop(uint32 id)
     (void)UT_DEFAULT_IMPL(BPNode_EppStop);
 }
 
+/** Return the configured ingress credits without waiting for a packet. */
+unsigned BPNode_EppTurn(uint32 id)
+{
+    (void)id;
+    return UT_DEFAULT_IMPL(BPNode_EppTurn);
+}
+
 /** Record the isolated Epp Receive operation without starting a transport. */
 BPLib_Status_t BPNode_EppReceive(uint32 id, size_t *size)
 {
