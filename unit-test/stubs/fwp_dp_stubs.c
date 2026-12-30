@@ -48,6 +48,7 @@ void BPA_DP_ProcessGroundCommand(const CFE_SB_Buffer_t *SBBufPtr)
     UT_GenStub_Execute(BPA_DP_ProcessGroundCommand, Basic, NULL);
 }
 
+/* Dispatch a command received through the application pipe. */
 void BPA_DP_TaskPipe(const CFE_SB_Buffer_t *SBBufPtr)
 {
     UT_GenStub_AddParam(BPA_DP_TaskPipe, const CFE_SB_Buffer_t*, SBBufPtr);

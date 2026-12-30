@@ -98,6 +98,7 @@ unsigned BPNode_EppTurn(uint32 id)
     return current ? budget : 0;
 }
 
+/* Prepare the managed packet channel for the contact. */
 BPLib_Status_t BPNode_EppStart(uint32 id)
 {
     unsigned budget = receive_budget();
@@ -153,6 +154,7 @@ BPLib_Status_t BPNode_EppStart(uint32 id)
     return ready ? BPLIB_SUCCESS : BPLIB_CLA_IO_ERROR;
 }
 
+/* Release the packet channel after processing stops. */
 void BPNode_EppStop(uint32 id)
 {
     pthread_mutex_lock(&lock);
@@ -163,6 +165,7 @@ void BPNode_EppStop(uint32 id)
     pthread_mutex_unlock(&lock);
 }
 
+/* Encapsulate an outbound payload on the configured channel. */
 BPLib_Status_t BPNode_EppSend(uint32 id, const void *wire, size_t size)
 {
 #ifdef BPNODE_ENABLE_FIVE_NODE_DEMO
@@ -178,6 +181,7 @@ BPLib_Status_t BPNode_EppSend(uint32 id, const void *wire, size_t size)
     return result == 0 ? BPLIB_SUCCESS : BPLIB_CLA_IO_ERROR;
 }
 
+/* Read the next payload from the managed packet channel. */
 BPLib_Status_t BPNode_EppReceive(uint32 id, size_t *size)
 {
     void *wire = BPNode_AppData.ClaInData[id].PSP_Buffer;

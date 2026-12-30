@@ -93,6 +93,7 @@ void BPNode_LtpSetAvailable(uint32 id, bool available)
     pthread_mutex_unlock(&lifecycle);
 }
 
+/* Track the worker responsible for outbound session processing. */
 typedef struct { uint32 id; uint64_t generation; } SendOwner;
 
 /** Check for shutdown or a temporary loss without retaining the lock
@@ -108,6 +109,7 @@ static int gate(void *context)
     return result;
 }
 
+/* Open the configured LTP engine before submitting blocks. */
 BPLib_Status_t BPNode_LtpStart(uint32 id)
 {
     BP_LtpOptions policy;
@@ -125,7 +127,7 @@ BPLib_Status_t BPNode_LtpStart(uint32 id)
     uint64_t local = engine_number("BPNODE_LTP_ENGINE_ID");
     uint64_t peer = engine_number(key);
 #ifdef BPNODE_ENABLE_FIVE_NODE_DEMO
-    if (getenv("BPNODE_DEMO_LTP") && !getenv("BPNODE_ROVER_FLOW"))
+    if (getenv("BPNODE_DEMO_LTP") && !getenv("BPNODE_ROVER_FLOW") && !getenv("BPNODE_FLOW_PATH"))
     {
         /* The linear lab reserves private engine numbers and uses contact
          * zero upstream, except on the source which has only a downlink. */
@@ -173,6 +175,7 @@ BPLib_Status_t BPNode_LtpStart(uint32 id)
     return ready ? BPLIB_SUCCESS : BPLIB_CLA_IO_ERROR;
 }
 
+/* Stop LTP processing and release the contact state. */
 void BPNode_LtpStop(uint32 id)
 {
     pthread_mutex_lock(&lifecycle);
@@ -182,6 +185,7 @@ void BPNode_LtpStop(uint32 id)
     pthread_mutex_unlock(&lifecycle);
 }
 
+/* Track an expected response on the active LTP contact. */
 bool BPNode_LtpExpectReply(uint32 id)
 {
     if (id >= BPLIB_MAX_NUM_CONTACTS) return false;
@@ -194,6 +198,7 @@ bool BPNode_LtpExpectReply(uint32 id)
     return recent;
 }
 
+/* Wait for LTP work within the caller's scheduling budget. */
 uint32 BPNode_LtpWait(uint32 id, uint32 budget)
 {
     if (id >= BPLIB_MAX_NUM_CONTACTS || !budget) return 0;
@@ -222,6 +227,7 @@ uint32 BPNode_LtpWait(uint32 id, uint32 budget)
     return end - start < budget ? (uint32)(end - start) : budget;
 }
 
+/* Poll the inbound LTP contact for a complete block. */
 BPLib_Status_t BPNode_LtpReceive(uint32 id, size_t *size)
 {
     void *wire = BPNode_AppData.ClaInData[id].PSP_Buffer;
@@ -277,6 +283,7 @@ static struct
     Transfer *jobs[8];
 } windows[BPLIB_MAX_NUM_CONTACTS];
 
+/* Process one scheduled transfer on the active contact. */
 static void *transfer(void *arg)
 {
     Transfer *job = arg;
@@ -285,6 +292,7 @@ static void *transfer(void *arg)
     return NULL;
 }
 
+/* Record the expected control response for the current exchange. */
 static void expect_reply(SendOwner owner, const BPLib_CLA_ContactsSet_t *cfg)
 {
     uint32 id = owner.id;
@@ -297,6 +305,7 @@ static void expect_reply(SendOwner owner, const BPLib_CLA_ContactsSet_t *cfg)
     }
 }
 
+/* Process queued LTP transmissions before returning control. */
 BPLib_Status_t BPNode_LtpDrain(uint32 id)
 {
     BPLib_Status_t status = BPLIB_SUCCESS;
@@ -317,6 +326,7 @@ BPLib_Status_t BPNode_LtpDrain(uint32 id)
     return status;
 }
 
+/* Submit a block through the active outbound LTP contact. */
 BPLib_Status_t BPNode_LtpSend(uint32 id, const void *wire, size_t size, int64_t ticket, bool *deferred)
 {
     const BPLib_CLA_ContactsSet_t *cfg = &BPNode_AppData.ConfigPtrs.ContactsConfigPtr->ContactSet[id];

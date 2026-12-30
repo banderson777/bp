@@ -65,12 +65,14 @@ CFE_Status_t BPNode_MaintCreateTask(void)
     return Status;
 }
 
+/* Prepare the task resources before entering the service loop. */
 CFE_Status_t BPNode_Maint_TaskInit(uint32 TaskId)
 {
     BPNode_AppData.MaintData.LastMaintenanceMs = BPLib_TIME_GetMonotonicTime();
     return CFE_SUCCESS;
 }
 
+/* Process scheduled maintenance requests until the application stops. */
 void BPNode_Maint_TaskMain(uint32 TaskId)
 {
     BPLib_Status_t Status;

@@ -1643,6 +1643,7 @@ void Test_BPA_DP_ProcessGroundCommand_InvalidSendNodeMibConfigHk(void)
                             context_BPLib_EM_SendEvent[0].Spec, BPLIB_EM_EXPANDED_EVENT_SIZE);
     }
 
+/* Check the error path for BPA DP ProcessGroundCommand InvalidSendNodeMibConfigHk. */
 void Test_BPA_DP_ProcessGroundCommand_InvalidSendNodeMibConfigHk_Error(void)
 {
     CFE_MSG_FcnCode_t FcnCode = BPNODE_SEND_NODE_MIB_CONFIG_HK_CC;
@@ -1700,6 +1701,7 @@ void Test_BPA_DP_ProcessGroundCommand_InvalidSendSourceMibConfigHk(void)
                             context_BPLib_EM_SendEvent[0].Spec, BPLIB_EM_EXPANDED_EVENT_SIZE);
 }
 
+/* Check the error path for BPA DP ProcessGroundCommand InvalidSendSourceMibConfigHk. */
 void Test_BPA_DP_ProcessGroundCommand_InvalidSendSourceMibConfigHk_Error(void)
 {
     CFE_MSG_FcnCode_t FcnCode = BPNODE_SEND_SOURCE_MIB_CONFIG_HK_CC;
@@ -1795,6 +1797,7 @@ void Test_BPA_DP_ProcessGroundCommand_InvalidSendSourceMibCountersHk(void)
                             context_BPLib_EM_SendEvent[0].Spec, BPLIB_EM_EXPANDED_EVENT_SIZE);
     }
 
+/* Check the error path for BPA DP ProcessGroundCommand InvalidSendSourceMibCountersHk. */
 void Test_BPA_DP_ProcessGroundCommand_InvalidSendSourceMibCountersHk_Error(void)
 {
     CFE_MSG_FcnCode_t FcnCode = BPNODE_SEND_SOURCE_MIB_COUNTERS_HK_CC;
@@ -1850,6 +1853,7 @@ void Test_BPA_DP_ProcessGroundCommand_InvalidSendStorageHkTlm(void)
                             context_BPLib_EM_SendEvent[0].Spec, BPLIB_EM_EXPANDED_EVENT_SIZE);
     }
 
+/* Check the error path for BPA DP ProcessGroundCommand InvalidSendStorageHkTlm. */
 void Test_BPA_DP_ProcessGroundCommand_InvalidSendStorageHkTlm_Error(void)
 {
     CFE_MSG_FcnCode_t FcnCode = BPNODE_SEND_STORAGE_HK_CC;
@@ -1906,6 +1910,7 @@ void Test_BPA_DP_ProcessGroundCommand_InvalidSendChannelContacStatHkTlm(void)
                             context_BPLib_EM_SendEvent[0].Spec, BPLIB_EM_EXPANDED_EVENT_SIZE);
 }
 
+/* Check the error path for BPA DP ProcessGroundCommand InvalidSendChannelContacStatHkTlm. */
 void Test_BPA_DP_ProcessGroundCommand_InvalidSendChannelContacStatHkTlm_Error(void)
 {
     CFE_MSG_FcnCode_t FcnCode = BPNODE_SEND_CHANNEL_CONTACT_STAT_HK_CC;

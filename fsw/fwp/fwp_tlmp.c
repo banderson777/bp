@@ -83,6 +83,7 @@ void BPA_TLMP_Init(void)
                     sizeof(BPNode_StorageHkTlm_t));
 }
 
+/* Publish the Node Mib Config packet through cFS telemetry. */
 BPLib_Status_t BPA_TLMP_SendNodeMibConfigPkt(BPLib_NodeMibConfigHkTlm_Payload_t* NodeMibConfigHkTlm_Payload)
 {
     CFE_Status_t Status;
@@ -97,6 +98,7 @@ BPLib_Status_t BPA_TLMP_SendNodeMibConfigPkt(BPLib_NodeMibConfigHkTlm_Payload_t*
     return BPA_CFE_Status_Translate(Status);
 }
 
+/* Publish the Per Source Mib Config packet through cFS telemetry. */
 BPLib_Status_t BPA_TLMP_SendPerSourceMibConfigPkt(BPLib_SourceMibConfigHkTlm_Payload_t* SourceMibConfigHkTlm_Payload)
 {
     CFE_Status_t Status;
@@ -111,6 +113,7 @@ BPLib_Status_t BPA_TLMP_SendPerSourceMibConfigPkt(BPLib_SourceMibConfigHkTlm_Pay
     return BPA_CFE_Status_Translate(Status);
 }
 
+/* Publish the Node Mib Counter packet through cFS telemetry. */
 BPLib_Status_t BPA_TLMP_SendNodeMibCounterPkt(BPLib_NodeMibCountersHkTlm_Payload_t* NodeMibCountersHkTlm_Payload)
 {
     CFE_Status_t Status;
@@ -125,6 +128,7 @@ BPLib_Status_t BPA_TLMP_SendNodeMibCounterPkt(BPLib_NodeMibCountersHkTlm_Payload
     return BPA_CFE_Status_Translate(Status);
 }
 
+/* Publish the Per Source Mib Counter packet through cFS telemetry. */
 BPLib_Status_t BPA_TLMP_SendPerSourceMibCounterPkt(BPLib_SourceMibCountersHkTlm_Payload_t* SourceMibCountersHkTlm_Payload)
 {
     CFE_Status_t Status;
@@ -139,6 +143,7 @@ BPLib_Status_t BPA_TLMP_SendPerSourceMibCounterPkt(BPLib_SourceMibCountersHkTlm_
     return BPA_CFE_Status_Translate(Status);
 }
 
+/* Publish the Node Mib Reports packet through cFS telemetry. */
 BPLib_Status_t BPA_TLMP_SendNodeMibReportsPkt(BPLib_NodeMibReportsHkTlm_Payload_t* NodeMibReportsHkTlm_Payload)
 {
     CFE_Status_t Status;
@@ -153,6 +158,7 @@ BPLib_Status_t BPA_TLMP_SendNodeMibReportsPkt(BPLib_NodeMibReportsHkTlm_Payload_
     return BPA_CFE_Status_Translate(Status);
 }
 
+/* Publish the Channel Contact packet through cFS telemetry. */
 BPLib_Status_t BPA_TLMP_SendChannelContactPkt(BPLib_ChannelContactStatHkTlm_Payload_t* ChannelContactStatHkTlm_Payloa)
 {
     CFE_Status_t Status;
@@ -167,6 +173,7 @@ BPLib_Status_t BPA_TLMP_SendChannelContactPkt(BPLib_ChannelContactStatHkTlm_Payl
     return BPA_CFE_Status_Translate(Status);
 }
 
+/* Publish the Storage packet through cFS telemetry. */
 BPLib_Status_t BPA_TLMP_SendStoragePkt(BPLib_StorageHkTlm_Payload_t* StorageHkTlm_Payload)
 {
     CFE_Status_t Status;

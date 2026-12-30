@@ -58,6 +58,7 @@ void Test_BPA_CLAP_ContactSetup_Nominal(void)
     UtAssert_STUB_COUNT(BPNode_ClaOut_Setup, 1);
 }
 
+/* Exercise BPA_CLAP_ContactSetup with Cla In error. */
 void Test_BPA_CLAP_ContactSetup_ClaInError(void)
 {
     BPLib_Status_t Status;
@@ -107,6 +108,7 @@ void Test_BPA_CLAP_ContactSetup_ClaOutError(void)
     UtAssert_STUB_COUNT(BPNode_ClaOut_Setup, 1);
 }
 
+/* Exercise BPA_CLAP_ContactStart with normal inputs. */
 void Test_BPA_CLAP_ContactStart_Nominal(void)
 {
     uint32 ContId = 0;
@@ -116,6 +118,7 @@ void Test_BPA_CLAP_ContactStart_Nominal(void)
     UtAssert_STUB_COUNT(BPNode_ClaOut_Start, 1);    
 }
 
+/* Exercise BPA_CLAP_ContactStop with normal inputs. */
 void Test_BPA_CLAP_ContactStop_Nominal(void)
 {
     uint32 ContId = 0;
@@ -125,6 +128,7 @@ void Test_BPA_CLAP_ContactStop_Nominal(void)
     UtAssert_STUB_COUNT(BPNode_ClaOut_Stop, 1);    
 }
 
+/* Exercise BPA_CLAP_ContactTeardown with normal inputs. */
 void Test_BPA_CLAP_ContactTeardown_Nominal(void)
 {
     uint32 ContId = 0;

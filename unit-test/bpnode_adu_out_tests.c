@@ -138,6 +138,7 @@ void Test_BPNode_AduOut_TaskMain_OutErr(void)
     UtAssert_STUB_COUNT(BPA_ADUP_Out, 1);
 }
 
+/* Exercise BPNode_AduOut_TaskMain with traffic above the rate limit. */
 void Test_BPNode_AduOut_TaskMain_RateLimitedOver(void)
 {
     uint32 ChanId           = 0;
@@ -157,6 +158,7 @@ void Test_BPNode_AduOut_TaskMain_RateLimitedOver(void)
     UtAssert_STUB_COUNT(BPA_ADUP_Out, 0);
 }
 
+/* Exercise BPNode_AduOut_TaskMain with traffic below the rate limit. */
 void Test_BPNode_AduOut_TaskMain_RateLimitedUnder(void)
 {
     uint32 ChanId = 0;

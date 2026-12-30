@@ -123,6 +123,7 @@ static inline BPNode_Notif_t *BPNode_MaintNotification(void)
     return BPNode_AppData.SeparateMaint ? &BPNode_AppData.MaintWorkNotif : &BPNode_AppData.ChildStartWorkNotif;
 }
 
+/* Notify waiting workers after a change in available work. */
 static inline void BPNode_WakeWorkers(void)
 {
     if (BPNode_AppData.SeparateMaint) BPNode_NotifSet(&BPNode_AppData.MaintWorkNotif);

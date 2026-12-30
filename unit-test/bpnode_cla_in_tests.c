@@ -80,6 +80,7 @@ void Test_BPNode_ClaIn_TaskInit_FindByNameErr(void)
     UtAssert_STUB_COUNT(CFE_PSP_IODriver_Command, 0);
 }
 
+/* Exercise BPNode_ClaIn_TaskInit with Dir error. */
 void Test_BPNode_ClaIn_TaskInit_DirErr(void)
 {
     UT_SetDeferredRetcode(UT_KEY(CFE_PSP_IODriver_Command), 1, CFE_PSP_ERROR);
@@ -97,6 +98,7 @@ void Test_BPNode_ClaIn_TaskInit_DirErr(void)
 }
 
 
+/* Exercise BPNode_ClaIn_TaskInit with Create Pipe error. */
 void Test_BPNode_ClaIn_TaskInit_CreatePipeErr(void)
 {
     uint32 ContactNum = 0;
@@ -189,6 +191,7 @@ void Test_BPNode_ClaIn_TaskInit_Default(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaIn_Setup with UDP settings. */
 void Test_BPNode_ClaIn_Setup_UdpNom(void)
 {
 #ifdef DEFAULT_UDP_CLA
@@ -206,6 +209,7 @@ void Test_BPNode_ClaIn_Setup_UdpNom(void)
 #endif /* DEFAULT_UDP_CLA */
 }
 
+/* Exercise BPNode_ClaIn_Setup with software bus settings. */
 void Test_BPNode_ClaIn_Setup_SbNom(void)
 {
     uint32 ContactId = 0;
@@ -215,6 +219,7 @@ void Test_BPNode_ClaIn_Setup_SbNom(void)
     UtAssert_EQ(BPLib_Status_t, BPNode_ClaIn_Setup(ContactId), BPLIB_SUCCESS);
 }
 
+/* Exercise BPNode_ClaIn_Setup with LTP settings. */
 void Test_BPNode_ClaIn_Setup_LtpNom(void)
 {
     uint32 ContactId = 0;
@@ -228,6 +233,7 @@ void Test_BPNode_ClaIn_Setup_LtpNom(void)
 #endif
 }
 
+/* Exercise BPNode_ClaIn_Setup with EPP settings. */
 void Test_BPNode_ClaIn_Setup_EppNom(void)
 {
     uint32 ContactId = 0;
@@ -255,6 +261,7 @@ void Test_BPNode_ClaIn_Setup_TcpNom(void)
     UtAssert_EQ(BPLib_Status_t, BPNode_ClaIn_Setup(ContactId), BPLIB_SUCCESS);
 }
 
+/* Exercise BPNode_ClaIn_Setup with the default protocol branch. */
 void Test_BPNode_ClaIn_Setup_Default(void)
 {
     uint32 ContactId = 0;
@@ -264,6 +271,7 @@ void Test_BPNode_ClaIn_Setup_Default(void)
     UtAssert_EQ(BPLib_Status_t, BPNode_ClaIn_Setup(ContactId), BPLIB_SUCCESS);
 }
 
+/* Exercise BPNode_ClaIn_Setup with Port error. */
 void Test_BPNode_ClaIn_Setup_PortErr(void)
 {
 #ifdef DEFAULT_UDP_CLA
@@ -287,6 +295,7 @@ void Test_BPNode_ClaIn_Setup_PortErr(void)
 #endif /* DEFAULT_UDP_CLA */
 }
 
+/* Exercise BPNode_ClaIn_Setup with IP error. */
 void Test_BPNode_ClaIn_Setup_IpErr(void)
 {
 #ifdef DEFAULT_UDP_CLA
@@ -419,6 +428,7 @@ void Test_BPNode_ClaIn_TaskMain_StateErr(void)
     UtAssert_STUB_COUNT(CFE_PSP_IODriver_Command, 0);
 }
 
+/* Exercise BPNode_ClaIn_TaskMain with a bundle processing failure. */
 void Test_BPNode_ClaIn_TaskMain_FailedProcBundle(void)
 {
     uint32_t                    ContactId;
@@ -438,6 +448,7 @@ void Test_BPNode_ClaIn_TaskMain_FailedProcBundle(void)
     UtAssert_STUB_COUNT(CFE_PSP_IODriver_Command, 1);
 }
 
+/* Exercise BPNode_ClaIn_TaskMain with one available bundle. */
 void Test_BPNode_ClaIn_TaskMain_OneBundle(void)
 {
     uint32_t                    ContactId;
@@ -461,6 +472,7 @@ void Test_BPNode_ClaIn_TaskMain_OneBundle(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaIn_TaskMain with a full processing budget. */
 void Test_BPNode_ClaIn_TaskMain_MaxLimit(void)
 {
     uint32_t                    ContactId;
@@ -483,6 +495,7 @@ void Test_BPNode_ClaIn_TaskMain_MaxLimit(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaIn_TaskMain with traffic above the rate limit. */
 void Test_BPNode_ClaIn_TaskMain_RateLimitedOver(void)
 {
     uint32 ContactId                     = 0;
@@ -505,6 +518,7 @@ void Test_BPNode_ClaIn_TaskMain_RateLimitedOver(void)
     UtAssert_STUB_COUNT(BPNode_ClaIn_ProcessBundleInput, 0);
 }
 
+/* Exercise BPNode_ClaIn_TaskMain with traffic below the rate limit. */
 void Test_BPNode_ClaIn_TaskMain_RateLimitedUnder(void)
 {
     uint32 ContactId = 0;
@@ -526,6 +540,7 @@ void Test_BPNode_ClaIn_TaskMain_RateLimitedUnder(void)
     UtAssert_STUB_COUNT(BPNode_ClaIn_ProcessBundleInput, 0);
 }
 
+/* Exercise BPNode_ClaIn_ProcessBundleInput with UDP settings. */
 void Test_BPNode_ClaIn_ProcessBundleInput_UdpNom(void)
 {
     uint8 ContactId;
@@ -540,6 +555,7 @@ void Test_BPNode_ClaIn_ProcessBundleInput_UdpNom(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaIn_ProcessBundleInput with software bus settings. */
 void Test_BPNode_ClaIn_ProcessBundleInput_SbNom(void)
 {
     uint8  ContactId;
@@ -621,6 +637,7 @@ void Test_BPNode_ClaIn_TaskMain_LtpReplyAfterBurst(void)
 #endif
 }
 
+/* Check how many LTP packets the worker processes in one burst. */
 static void CheckLtpBurst(bool Submitted)
 {
     BPLib_CLA_ContactRunState_t state = BPLIB_CLA_STARTED;
@@ -641,17 +658,20 @@ static void CheckLtpBurst(bool Submitted)
     UtAssert_STUB_COUNT(BPNode_NotifSet, (Submitted && BPNODE_LTP_BURST_RECHECKS) ? 1 : 0);
 }
 
+/* Exercise BPNode_ClaIn_TaskMain with a burst of LTP traffic. */
 void Test_BPNode_ClaIn_TaskMain_LtpBurst(void)
 {
     CheckLtpBurst(true);
 }
 
+/* Exercise BPNode_ClaIn_TaskMain with an LTP poll without a wakeup. */
 void Test_BPNode_ClaIn_TaskMain_LtpNoSignal(void)
 {
     CheckLtpBurst(false);
 }
 #endif
 
+/* Exercise BPNode_ClaIn_ProcessBundleInput with LTP settings. */
 void Test_BPNode_ClaIn_ProcessBundleInput_LtpNom(void)
 {
     uint8 ContactId;
@@ -672,6 +692,7 @@ void Test_BPNode_ClaIn_ProcessBundleInput_LtpNom(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaIn_ProcessBundleInput with EPP settings. */
 void Test_BPNode_ClaIn_ProcessBundleInput_EppNom(void)
 {
     uint8 ContactId;
@@ -692,6 +713,7 @@ void Test_BPNode_ClaIn_ProcessBundleInput_EppNom(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaIn_ProcessBundleInput with TCP settings. */
 void Test_BPNode_ClaIn_ProcessBundleInput_TcpNom(void)
 {
     uint8 ContactId;
@@ -710,6 +732,7 @@ void Test_BPNode_ClaIn_ProcessBundleInput_TcpNom(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaIn_ProcessBundleInput with the default protocol branch. */
 void Test_BPNode_ClaIn_ProcessBundleInput_Default(void)
 {
     uint8 ContactId;
@@ -723,6 +746,7 @@ void Test_BPNode_ClaIn_ProcessBundleInput_Default(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaIn_ProcessBundleInput with Receive Buffer error. */
 void Test_BPNode_ClaIn_ProcessBundleInput_ReceiveBufferErr(void)
 {
     uint8 ContactId;
@@ -742,6 +766,7 @@ void Test_BPNode_ClaIn_ProcessBundleInput_ReceiveBufferErr(void)
                                 "[CLA In #%d]: Failed to receive from the SB buffer. Error = %d");
 }
 
+/* Exercise BPNode_ClaIn_ProcessBundleInput with Receive Buffer Timeout. */
 void Test_BPNode_ClaIn_ProcessBundleInput_ReceiveBufferTimeout(void)
 {
     uint8 ContactId;
@@ -759,6 +784,7 @@ void Test_BPNode_ClaIn_ProcessBundleInput_ReceiveBufferTimeout(void)
     UtAssert_STUB_COUNT(BPLib_CLA_Ingress, 0);
 }
 
+/* Exercise BPNode_ClaIn_ProcessBundleInput with Failed IODCommand. */
 void Test_BPNode_ClaIn_ProcessBundleInput_FailedIODCommand(void)
 {
     uint8 ContactId = 0;
@@ -771,6 +797,7 @@ void Test_BPNode_ClaIn_ProcessBundleInput_FailedIODCommand(void)
                             "[CLA In #%d]: Failed to read packet from UDP socket, RC = %d");
 }
 
+/* Exercise BPNode_ClaIn_ProcessBundleInput_SB with Msg Size Zero. */
 void Test_BPNode_ClaIn_ProcessBundleInput_SB_MsgSizeZero(void)
 {
     uint8 ContactId;
@@ -790,6 +817,7 @@ void Test_BPNode_ClaIn_ProcessBundleInput_SB_MsgSizeZero(void)
     UtAssert_STUB_COUNT(BPLib_CLA_Ingress, 0);
 }
 
+/* Exercise BPNode_ClaIn_ProcessBundleInput with Failed BPLib Ingress. */
 void Test_BPNode_ClaIn_ProcessBundleInput_FailedBPLibIngress(void)
 {
     uint8 ContactId;
@@ -808,6 +836,7 @@ void Test_BPNode_ClaIn_ProcessBundleInput_FailedBPLibIngress(void)
     UtAssert_UINT32_EQ(BPNode_ClaIn_ProcessBundleInput(ContactId, &MsgSize), BPLIB_ERROR);
 }
 
+/* Exercise BPNode_ClaIn_ProcessBundleInput_CLA with Ingress Timeout. */
 void Test_BPNode_ClaIn_ProcessBundleInput_CLA_IngressTimeout(void)
 {
     uint8  ContactId;
@@ -828,6 +857,7 @@ void Test_BPNode_ClaIn_ProcessBundleInput_CLA_IngressTimeout(void)
     UtAssert_STUB_COUNT(BPLib_CLA_Ingress, 1);
 }
 
+/* Exercise BPNode_ClaIn_Start with UDP settings. */
 void Test_BPNode_ClaIn_Start_UdpNom(void)
 {
     BPLib_Status_t Status;
@@ -841,6 +871,7 @@ void Test_BPNode_ClaIn_Start_UdpNom(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaIn_Start with Psp error. */
 void Test_BPNode_ClaIn_Start_PspErr(void)
 {
     uint32 ContId = 0;
@@ -856,6 +887,7 @@ void Test_BPNode_ClaIn_Start_PspErr(void)
                             "Couldn't set I/O state for CLA In #%d to running. Error = %d");
 }
 
+/* Exercise BPNode_ClaIn_Start with software bus settings. */
 void Test_BPNode_ClaIn_Start_SbNom(void)
 {
     uint32 ContactId = 0;
@@ -866,6 +898,7 @@ void Test_BPNode_ClaIn_Start_SbNom(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaIn_Start with software bus error. */
 void Test_BPNode_ClaIn_Start_SbErr(void)
 {
     uint32 ContactId = 0;
@@ -879,6 +912,7 @@ void Test_BPNode_ClaIn_Start_SbErr(void)
                                 "Error subscribing to CLA In %d task messages, RC = 0x%08lX");
 }
 
+/* Exercise BPNode_ClaIn_Start with LTP settings. */
 void Test_BPNode_ClaIn_Start_LtpNom(void)
 {
     uint32 ContactId = 0;
@@ -896,6 +930,7 @@ void Test_BPNode_ClaIn_Start_LtpNom(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaIn_Start with EPP settings. */
 void Test_BPNode_ClaIn_Start_EppNom(void)
 {
     uint32 ContactId = 0;
@@ -913,6 +948,7 @@ void Test_BPNode_ClaIn_Start_EppNom(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaIn_Start with TCP settings. */
 void Test_BPNode_ClaIn_Start_TcpNom(void)
 {
     uint32 ContactId = 0;
@@ -924,6 +960,7 @@ void Test_BPNode_ClaIn_Start_TcpNom(void)
 }
 
 
+/* Exercise BPNode_ClaIn_Start with the default protocol branch. */
 void Test_BPNode_ClaIn_Start_Default(void)
 {
     uint32 ContactId = 0;
@@ -934,6 +971,7 @@ void Test_BPNode_ClaIn_Start_Default(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaIn_Stop with UDP settings. */
 void Test_BPNode_ClaIn_Stop_UdpNom(void)
 {
     BPLib_Status_t Status;
@@ -947,6 +985,7 @@ void Test_BPNode_ClaIn_Stop_UdpNom(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaIn_Stop with Psp error. */
 void Test_BPNode_ClaIn_Stop_PspErr(void)
 {
     uint32 ContId = 0;
@@ -962,6 +1001,7 @@ void Test_BPNode_ClaIn_Stop_PspErr(void)
                             "Couldn't set I/O state to stop for CLA In #%d. Error = %d");
 }
 
+/* Exercise BPNode_ClaIn_Stop with software bus settings. */
 void Test_BPNode_ClaIn_Stop_SbNom(void)
 {
     uint32 ContactId = 0;
@@ -972,6 +1012,7 @@ void Test_BPNode_ClaIn_Stop_SbNom(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaIn_Stop with software bus error. */
 void Test_BPNode_ClaIn_Stop_SbErr(void)
 {
     uint32 ContactId = 0;
@@ -985,6 +1026,7 @@ void Test_BPNode_ClaIn_Stop_SbErr(void)
                                 "Error unsubscribing from CLA In %d task messages, RC = 0x%08lX");
 }
 
+/* Exercise BPNode_ClaIn_Stop with LTP settings. */
 void Test_BPNode_ClaIn_Stop_LtpNom(void)
 {
     uint32 ContactId = 0;
@@ -995,6 +1037,7 @@ void Test_BPNode_ClaIn_Stop_LtpNom(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaIn_Stop with EPP settings. */
 void Test_BPNode_ClaIn_Stop_EppNom(void)
 {
     uint32 ContactId = 0;
@@ -1005,6 +1048,7 @@ void Test_BPNode_ClaIn_Stop_EppNom(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaIn_Stop with TCP settings. */
 void Test_BPNode_ClaIn_Stop_TcpNom(void)
 {
     uint32 ContactId = 0;
@@ -1015,6 +1059,7 @@ void Test_BPNode_ClaIn_Stop_TcpNom(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaIn_Stop with the default protocol branch. */
 void Test_BPNode_ClaIn_Stop_Default(void)
 {
     uint32 ContactId = 0;
@@ -1025,6 +1070,7 @@ void Test_BPNode_ClaIn_Stop_Default(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaIn_Teardown with UDP settings. */
 void Test_BPNode_ClaIn_Teardown_UdpNom(void)
 {
     uint32 ContactId = 0;

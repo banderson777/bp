@@ -30,11 +30,13 @@
 #include "bpnode_notif.h"
 #include "bpnode_test_utils.h"
 
+/* Supply the test response for OS_CondVarTimedWait through the cFS stub. */
 void UT_Handler_OS_CondVarTimedWait(void *UserObj, UT_EntryKey_t FuncKey, const UT_StubContext_t *Context)
 {
     BPNode_AppData.ChildStartWorkNotif.Count++;
 }
 
+/* Supply the test response for OS_CondVarTimedWait_2 through the cFS stub. */
 void UT_Handler_OS_CondVarTimedWait_2(void *UserObj, UT_EntryKey_t FuncKey, const UT_StubContext_t *Context)
 {
     BPNode_AppData.ChildTaskInitNotif.Count++;

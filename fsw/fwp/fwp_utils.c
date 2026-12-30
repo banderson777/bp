@@ -51,6 +51,7 @@ BPLib_Status_t BPA_CFE_Status_Translate(CFE_Status_t CFE_Status)
     return Status;
 }
 
+/* Map a BPLib status to the corresponding flight application result. */
 CFE_Status_t BPA_BPLib_Status_Translate(BPLib_Status_t BPLib_Status)
 { 
     if (BPLib_Status >= BPLIB_SUCCESS)

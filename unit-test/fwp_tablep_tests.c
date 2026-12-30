@@ -60,6 +60,7 @@ void Test_BPA_TABLEP_TableInit_InfoUpdated_Nominal(void)
     UtAssert_EQ(BPLib_Status_t, BPA_TABLEP_TableInit(), BPLIB_SUCCESS);
 }
 
+/* Exercise BPA_TABLEP_TableInit_Success with normal inputs. */
 void Test_BPA_TABLEP_TableInit_Success_Nominal(void)
 {
     UT_SetDefaultReturnValue(UT_KEY(CFE_TBL_Register), CFE_SUCCESS);
@@ -68,6 +69,7 @@ void Test_BPA_TABLEP_TableInit_Success_Nominal(void)
     UtAssert_EQ(BPLib_Status_t, BPA_TABLEP_TableInit(), CFE_SUCCESS);
 }
 
+/* Check the error path for BPA TABLEP TableInit. */
 void Test_BPA_TABLEP_TableInit_Error(void)
 {
     uint8_t ErrorLoop;
@@ -104,6 +106,7 @@ void Test_BPA_TABLEP_TableInit_Error(void)
     }
 }
 
+/* Exercise BPA_TABLEP_SingleTableInit with normal inputs. */
 void Test_BPA_TABLEP_SingleTableInit_Nominal(void)
 {
     CFE_Status_t Status;
@@ -122,6 +125,7 @@ void Test_BPA_TABLEP_SingleTableInit_Nominal(void)
     UtAssert_EQ(CFE_Status_t, Status, CFE_SUCCESS);
 }
 
+/* Check the error path for BPA TABLEP SingleTableInit Register. */
 void Test_BPA_TABLEP_SingleTableInit_Register_Error(void)
 {
     CFE_Status_t Status;
@@ -147,6 +151,7 @@ void Test_BPA_TABLEP_SingleTableInit_Register_Error(void)
     UtAssert_STUB_COUNT(CFE_TBL_GetAddress, 0);
 }
 
+/* Check the error path for BPA TABLEP SingleTableInit Load. */
 void Test_BPA_TABLEP_SingleTableInit_Load_Error(void)
 {
     CFE_Status_t Status;
@@ -171,6 +176,7 @@ void Test_BPA_TABLEP_SingleTableInit_Load_Error(void)
     UtAssert_STUB_COUNT(CFE_TBL_GetAddress, 0);
 }
 
+/* Check the error path for BPA TABLEP SingleTableInit GetAddress. */
 void Test_BPA_TABLEP_SingleTableInit_GetAddress_Error(void)
 {
     CFE_Status_t Status;
@@ -192,6 +198,7 @@ void Test_BPA_TABLEP_SingleTableInit_GetAddress_Error(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 1);
 }
 
+/* Exercise BPA_TABLEP_TableUpdate_InfoUpdated with normal inputs. */
 void Test_BPA_TABLEP_TableUpdate_InfoUpdated_Nominal(void)
 {
     uint8 ConfigType;
@@ -218,6 +225,7 @@ void Test_BPA_TABLEP_TableUpdate_InfoUpdated_Nominal(void)
     }
 }
 
+/* Exercise BPA_TABLEP_TableUpdate_Success with normal inputs. */
 void Test_BPA_TABLEP_TableUpdate_Success_Nominal(void)
 {
     uint8 ConfigType;
@@ -233,11 +241,13 @@ void Test_BPA_TABLEP_TableUpdate_Success_Nominal(void)
     }
 }
 
+/* Check the error path for BPA TABLEP TableUpdate. */
 void Test_BPA_TABLEP_TableUpdate_Error(void)
 {
     UtAssert_EQ(BPLib_Status_t, BPA_TABLEP_TableUpdate(BPNODE_NUMBER_OF_TABLES + 1, NULL), BPLIB_ERROR);
 }
 
+/* Exercise BPA_TABLEP_TableManage_InfoUpdated with normal inputs. */
 void Test_BPA_TABLEP_TableManage_InfoUpdated_Nominal(void)
 {
     CFE_Status_t Status;
@@ -256,6 +266,7 @@ void Test_BPA_TABLEP_TableManage_InfoUpdated_Nominal(void)
     UtAssert_EQ(CFE_Status_t, Context_CFE_Status[0], CFE_TBL_INFO_UPDATED);
 }
 
+/* Exercise BPA_TABLEP_TableManage_Success with normal inputs. */
 void Test_BPA_TABLEP_TableManage_Success_Nominal(void)
 {
     CFE_Status_t Status;
@@ -269,6 +280,7 @@ void Test_BPA_TABLEP_TableManage_Success_Nominal(void)
     UtAssert_EQ(CFE_Status_t, Status, CFE_SUCCESS);
 }
 
+/* Check the error path for BPA TABLEP TableManage. */
 void Test_BPA_TABLEP_TableManage_Error(void)
 {
     BPLib_Status_t Status;
@@ -291,6 +303,7 @@ void Test_BPA_TABLEP_TableManage_Error(void)
                                 "Error managing the configuration: %s on wakeup, Status=0x%08X");
 }
 
+/* Exercise BPA_TABLEP_PI_ValidateConfigs with normal inputs. */
 void Test_BPA_TABLEP_PI_ValidateConfigs_Nominal(void)
 {
     CFE_Status_t Status;
@@ -308,6 +321,7 @@ void Test_BPA_TABLEP_PI_ValidateConfigs_Nominal(void)
     UtAssert_EQ(BPLib_Status_t, Context_BPLib_Status[0], BPLIB_SUCCESS);
 }
 
+/* Check the error path for BPA TABLEP PI ValidateConfigs. */
 void Test_BPA_TABLEP_PI_ValidateConfigs_Error(void)
 {
     CFE_Status_t Status;
@@ -325,6 +339,7 @@ void Test_BPA_TABLEP_PI_ValidateConfigs_Error(void)
     UtAssert_EQ(BPLib_Status_t, Context_BPLib_Status[0], BPLIB_ERROR);
 }
 
+/* Exercise BPA_TABLEP_CLA_ContactsTblValidateFunc with normal inputs. */
 void Test_BPA_TABLEP_CLA_ContactsTblValidateFunc_Nominal(void)
 {
     CFE_Status_t Status;
@@ -342,6 +357,7 @@ void Test_BPA_TABLEP_CLA_ContactsTblValidateFunc_Nominal(void)
     UtAssert_EQ(BPLib_Status_t, Context_BPLib_Status[0], BPLIB_SUCCESS);
 }
 
+/* Check the error path for BPA TABLEP CLA ContactsTblValidateFunc. */
 void Test_BPA_TABLEP_CLA_ContactsTblValidateFunc_Error(void)
 {
     CFE_Status_t Status;
@@ -359,6 +375,7 @@ void Test_BPA_TABLEP_CLA_ContactsTblValidateFunc_Error(void)
     UtAssert_EQ(BPLib_Status_t, Context_BPLib_Status[0], BPLIB_ERROR);
 }
 
+/* Exercise BPA_TABLEP_ARP_CRSTblValidateFunc with normal inputs. */
 void Test_BPA_TABLEP_ARP_CRSTblValidateFunc_Nominal(void)
 {
     CFE_Status_t Status;
@@ -376,6 +393,7 @@ void Test_BPA_TABLEP_ARP_CRSTblValidateFunc_Nominal(void)
     UtAssert_EQ(BPLib_Status_t, Context_BPLib_Status[0], BPLIB_SUCCESS);
 }
 
+/* Check the error path for BPA TABLEP ARP CRSTblValidateFunc. */
 void Test_BPA_TABLEP_ARP_CRSTblValidateFunc_Error(void)
 {
     CFE_Status_t Status;
@@ -393,6 +411,7 @@ void Test_BPA_TABLEP_ARP_CRSTblValidateFunc_Error(void)
     UtAssert_EQ(BPLib_Status_t, Context_BPLib_Status[0], BPLIB_ERROR);
 }
 
+/* Exercise BPA_TABLEP_PDB_CustodianAuthTblValidateFunc with normal inputs. */
 void Test_BPA_TABLEP_PDB_CustodianAuthTblValidateFunc_Nominal(void)
 {
     CFE_Status_t Status;
@@ -410,6 +429,7 @@ void Test_BPA_TABLEP_PDB_CustodianAuthTblValidateFunc_Nominal(void)
     UtAssert_EQ(BPLib_Status_t, Context_BPLib_Status[0], BPLIB_SUCCESS);
 }
 
+/* Check the error path for BPA TABLEP PDB CustodianAuthTblValidateFunc. */
 void Test_BPA_TABLEP_PDB_CustodianAuthTblValidateFunc_Error(void)
 {
     CFE_Status_t Status;
@@ -427,6 +447,7 @@ void Test_BPA_TABLEP_PDB_CustodianAuthTblValidateFunc_Error(void)
     UtAssert_EQ(BPLib_Status_t, Context_BPLib_Status[0], BPLIB_ERROR);
 }
 
+/* Exercise BPA_TABLEP_PDB_CustodyAuthTblValidateFunc with normal inputs. */
 void Test_BPA_TABLEP_PDB_CustodyAuthTblValidateFunc_Nominal(void)
 {
     CFE_Status_t Status;
@@ -444,6 +465,7 @@ void Test_BPA_TABLEP_PDB_CustodyAuthTblValidateFunc_Nominal(void)
     UtAssert_EQ(BPLib_Status_t, Context_BPLib_Status[0], BPLIB_SUCCESS);
 }
 
+/* Check the error path for BPA TABLEP PDB CustodyAuthTblValidateFunc. */
 void Test_BPA_TABLEP_PDB_CustodyAuthTblValidateFunc_Error(void)
 {
     CFE_Status_t Status;
@@ -461,6 +483,7 @@ void Test_BPA_TABLEP_PDB_CustodyAuthTblValidateFunc_Error(void)
     UtAssert_EQ(BPLib_Status_t, Context_BPLib_Status[0], BPLIB_ERROR);
 }
 
+/* Exercise BPA_TABLEP_NC_MIBConfigPNTblValidateFunc with normal inputs. */
 void Test_BPA_TABLEP_NC_MIBConfigPNTblValidateFunc_Nominal(void)
 {
     CFE_Status_t Status;
@@ -478,6 +501,7 @@ void Test_BPA_TABLEP_NC_MIBConfigPNTblValidateFunc_Nominal(void)
     UtAssert_EQ(BPLib_Status_t, Context_BPLib_Status[0], BPLIB_SUCCESS);
 }
 
+/* Check the error path for BPA TABLEP NC MIBConfigPNTblValidateFunc. */
 void Test_BPA_TABLEP_NC_MIBConfigPNTblValidateFunc_Error(void)
 {
     CFE_Status_t Status;
@@ -495,6 +519,7 @@ void Test_BPA_TABLEP_NC_MIBConfigPNTblValidateFunc_Error(void)
     UtAssert_EQ(BPLib_Status_t, Context_BPLib_Status[0], BPLIB_ERROR);
 }
 
+/* Exercise BPA_TABLEP_NC_MIBConfigPSTblValidateFunc with normal inputs. */
 void Test_BPA_TABLEP_NC_MIBConfigPSTblValidateFunc_Nominal(void)
 {
     CFE_Status_t Status;
@@ -512,6 +537,7 @@ void Test_BPA_TABLEP_NC_MIBConfigPSTblValidateFunc_Nominal(void)
     UtAssert_EQ(BPLib_Status_t, Context_BPLib_Status[0], BPLIB_SUCCESS);
 }
 
+/* Check the error path for BPA TABLEP NC MIBConfigPSTblValidateFunc. */
 void Test_BPA_TABLEP_NC_MIBConfigPSTblValidateFunc_Error(void)
 {
     CFE_Status_t Status;
@@ -529,6 +555,7 @@ void Test_BPA_TABLEP_NC_MIBConfigPSTblValidateFunc_Error(void)
     UtAssert_EQ(BPLib_Status_t, Context_BPLib_Status[0], BPLIB_ERROR);
 }
 
+/* Exercise BPA_TABLEP_PDB_ReportToAuthTblValidateFunc with normal inputs. */
 void Test_BPA_TABLEP_PDB_ReportToAuthTblValidateFunc_Nominal(void)
 {
     CFE_Status_t Status;
@@ -546,6 +573,7 @@ void Test_BPA_TABLEP_PDB_ReportToAuthTblValidateFunc_Nominal(void)
     UtAssert_EQ(BPLib_Status_t, Context_BPLib_Status[0], BPLIB_SUCCESS);
 }
 
+/* Check the error path for BPA TABLEP PDB ReportToAuthTblValidateFunc. */
 void Test_BPA_TABLEP_PDB_ReportToAuthTblValidateFunc_Error(void)
 {
     CFE_Status_t Status;
@@ -563,6 +591,7 @@ void Test_BPA_TABLEP_PDB_ReportToAuthTblValidateFunc_Error(void)
     UtAssert_EQ(BPLib_Status_t, Context_BPLib_Status[0], BPLIB_ERROR);
 }
 
+/* Exercise BPA_TABLEP_PDB_SrcAuthTblValidateFunc with normal inputs. */
 void Test_BPA_TABLEP_PDB_SrcAuthTblValidateFunc_Nominal(void)
 {
     CFE_Status_t Status;
@@ -580,6 +609,7 @@ void Test_BPA_TABLEP_PDB_SrcAuthTblValidateFunc_Nominal(void)
     UtAssert_EQ(BPLib_Status_t, Context_BPLib_Status[0], BPLIB_SUCCESS);
 }
 
+/* Check the error path for BPA TABLEP PDB SrcAuthTblValidateFunc. */
 void Test_BPA_TABLEP_PDB_SrcAuthTblValidateFunc_Error(void)
 {
     CFE_Status_t Status;
@@ -597,6 +627,7 @@ void Test_BPA_TABLEP_PDB_SrcAuthTblValidateFunc_Error(void)
     UtAssert_EQ(BPLib_Status_t, Context_BPLib_Status[0], BPLIB_ERROR);
 }
 
+/* Exercise BPA_TABLEP_PDB_SrcLatencyTblValidateFunc with normal inputs. */
 void Test_BPA_TABLEP_PDB_SrcLatencyTblValidateFunc_Nominal(void)
 {
     CFE_Status_t Status;
@@ -614,6 +645,7 @@ void Test_BPA_TABLEP_PDB_SrcLatencyTblValidateFunc_Nominal(void)
     UtAssert_EQ(BPLib_Status_t, Context_BPLib_Status[0], BPLIB_SUCCESS);
 }
 
+/* Check the error path for BPA TABLEP PDB SrcLatencyTblValidateFunc. */
 void Test_BPA_TABLEP_PDB_SrcLatencyTblValidateFunc_Error(void)
 {
     CFE_Status_t Status;
@@ -631,6 +663,7 @@ void Test_BPA_TABLEP_PDB_SrcLatencyTblValidateFunc_Error(void)
     UtAssert_EQ(BPLib_Status_t, Context_BPLib_Status[0], BPLIB_ERROR);
 }
 
+/* Exercise BPA_TABLEP_STOR_StorageTblValidateFunc with normal inputs. */
 void Test_BPA_TABLEP_STOR_StorageTblValidateFunc_Nominal(void)
 {
     CFE_Status_t Status;
@@ -648,6 +681,7 @@ void Test_BPA_TABLEP_STOR_StorageTblValidateFunc_Nominal(void)
     UtAssert_EQ(BPLib_Status_t, Context_BPLib_Status[0], BPLIB_SUCCESS);
 }
 
+/* Check the error path for BPA TABLEP STOR StorageTblValidateFunc. */
 void Test_BPA_TABLEP_STOR_StorageTblValidateFunc_Error(void)
 {
     CFE_Status_t Status;

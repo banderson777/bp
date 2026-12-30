@@ -58,6 +58,7 @@ enum { OFFER_SLOTS = 4096, OFFER_BYTES = 20 };
 static int offer_fd = -1;
 static unsigned offer_slot;
 
+/* Retain the offer identity for correlating custody responses. */
 static void remember_offer(uint64_t stream, uint64_t number)
 {
     if (offer_fd < 0) return;
@@ -115,6 +116,7 @@ static uint64_t next_feed_ms;
 static bool dropped_ccs;
 static bool tampered_ciphertext;
 
+/* Read a 32-bit field from the serialized record. */
 static uint32_t get32(const uint8_t *p);
 
 /** Record native load-test boundaries on the Linux host's monotonic clock.
@@ -481,7 +483,10 @@ CFE_Status_t BPNode_DemoConfigure(void)
         down = ltp_down;
     }
     else if ((up || down) && getenv("BPNODE_DEMO_LTP")) return CFE_ES_BAD_ARGUMENT;
-    const char *flow = getenv("BPNODE_ROVER_FLOW");
+    const char *numeric = getenv("BPNODE_FLOW_PATH");
+    const char *preset = getenv("BPNODE_ROVER_FLOW");
+    if (numeric && preset) return CFE_ES_BAD_ARGUMENT;
+    const char *flow = numeric ? numeric : preset;
     unsigned previous = 0, ingress = 0;
     if (flow && (!getenv("BPNODE_DEMO_LTP") || (!ltp_up && !ltp_down) ||
                  getenv("BPNODE_DEMO_EPP") || getenv("BPNODE_DEMO_REPORT_TO") ||
@@ -498,23 +503,23 @@ CFE_Status_t BPNode_DemoConfigure(void)
             return CFE_ES_BAD_ARGUMENT;
         if (flow)
         {
-            BPLib_RoverPath path;
-            if (BPLib_BSL_RoverPath(flow, node, &path)) return CFE_ES_BAD_ARGUMENT;
+            BPLib_FlowPath path;
+            if ((numeric ? BPLib_BSL_FlowPath : BPLib_BSL_RoverPath)(flow, node, &path)) return CFE_ES_BAD_ARGUMENT;
             identity = path.local;
             previous = path.previous;
             ingress = path.ingress;
             packet_source = path.source;
             plain_destination_node = protected_destination_node = path.destination;
             snprintf(node_eid, sizeof(node_eid), "ipn:%u.0", identity);
-            printf("ROVER flow=%s local=%u source=%u destination=%u previous=%u next=%u\n",
-                   flow, identity, packet_source, path.destination, previous, path.next);
+            printf("%s flow=%s local=%u source=%u destination=%u previous=%u next=%u\n",
+                   numeric ? "FLOW" : "ROVER", flow, identity, packet_source, path.destination, previous, path.next);
         }
         uint8_t payload[32], prior_key[64], next[64];
         bool endpoint = source_node || sink_node;
         int failed = (endpoint && (read_file("video.key", payload, 32, &length) || length != 32)) ||
             (up && (read_file(up, prior_key, 64, &length) || length != 64)) ||
             (down && (read_file(down, next, 64, &length) || length != 64)) ||
-            (flow ? BPLib_BSL_RoverInit(flow, node, endpoint ? payload : NULL,
+            (flow ? (numeric ? BPLib_BSL_FlowInit : BPLib_BSL_RoverInit)(flow, node, endpoint ? payload : NULL,
                                          up ? prior_key : NULL, down ? next : NULL)
                   : BPLib_BSL_EppInit(identity, endpoint ? payload : NULL,
                                        up ? prior_key : NULL, down ? next : NULL));
@@ -1154,6 +1159,7 @@ static struct
     int fd, result;
 } output_sync = {.lock = PTHREAD_MUTEX_INITIALIZER, .changed = PTHREAD_COND_INITIALIZER, .fd = -1};
 
+/* Synchronize output before reporting durable delivery. */
 static void *sync_output_file(void *unused)
 {
     (void)unused;
@@ -1191,6 +1197,7 @@ static bool begin_output_sync(int fd)
     return true;
 }
 
+/* Complete pending file synchronization before finalizing output. */
 static int finish_output_sync(void)
 {
     pthread_mutex_lock(&output_sync.lock);

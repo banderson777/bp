@@ -44,6 +44,7 @@ BPLib_Status_t BPA_CLAP_ContactSetup(uint32 ContactId)
     return Status;
 }
 
+/* Activate the configured contact for scheduled traffic. */
 BPLib_Status_t BPA_CLAP_ContactStart(uint32 ContactId)
 {
     BPLib_Status_t Status;
@@ -60,6 +61,7 @@ BPLib_Status_t BPA_CLAP_ContactStart(uint32 ContactId)
     return Status;
 }
 
+/* Stop exchanging traffic on the selected contact. */
 BPLib_Status_t BPA_CLAP_ContactStop(uint32 ContactId)
 {
     BPLib_Status_t Status;
@@ -76,6 +78,7 @@ BPLib_Status_t BPA_CLAP_ContactStop(uint32 ContactId)
     return Status;
 }
 
+/* Release resources allocated during contact setup. */
 void BPA_CLAP_ContactTeardown(uint32 ContactId)
 {
     BPNode_ClaIn_Teardown(ContactId);

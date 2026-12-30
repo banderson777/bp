@@ -88,6 +88,7 @@ CFE_Status_t BPNode_ClaInCreateTasks(void)
     return Status;
 }
 
+/* Prepare the task resources before entering the service loop. */
 CFE_Status_t BPNode_ClaIn_TaskInit(uint32 ContactId)
 {
     CFE_Status_t     Status = CFE_PSP_SUCCESS;

@@ -231,6 +231,7 @@ void Test_BPNode_ClaOut_TaskMain_StateErr(void)
     UtAssert_STUB_COUNT(BPLib_CLA_Egress, 0);
 }
 
+/* Exercise BPNode_ClaOut_TaskMain with a bundle processing failure. */
 void Test_BPNode_ClaOut_TaskMain_FailedProcBundle(void)
 {
     uint32                      ContactId;
@@ -254,6 +255,7 @@ void Test_BPNode_ClaOut_TaskMain_FailedProcBundle(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 1);
 }
 
+/* Exercise BPNode_ClaOut_TaskMain with traffic above the rate limit. */
 void Test_BPNode_ClaOut_TaskMain_RateLimitedOver(void)
 {
     uint32 ContactId                     = 0;
@@ -275,6 +277,7 @@ void Test_BPNode_ClaOut_TaskMain_RateLimitedOver(void)
     UtAssert_STUB_COUNT(BPNode_ClaOut_ProcessBundleOutput, 0);
 }
 
+/* Exercise BPNode_ClaOut_TaskMain with traffic below the rate limit. */
 void Test_BPNode_ClaOut_TaskMain_RateLimitedUnder(void)
 {
     uint32 ContactId                     = 0;
@@ -296,6 +299,7 @@ void Test_BPNode_ClaOut_TaskMain_RateLimitedUnder(void)
     UtAssert_STUB_COUNT(BPNode_ClaOut_ProcessBundleOutput, 0);
 }
 
+/* Exercise BPNode_ClaOut_ProcessBundleOutput with software bus settings. */
 void Test_BPNode_ClaOut_ProcessBundleOutput_SbNom(void)
 {
     uint32 ContactId;
@@ -310,6 +314,7 @@ void Test_BPNode_ClaOut_ProcessBundleOutput_SbNom(void)
     UtAssert_STUB_COUNT(CFE_PSP_IODriver_Command, 0);
 }
 
+/* Exercise BPNode_ClaOut_ProcessBundleOutput with UDP settings. */
 void Test_BPNode_ClaOut_ProcessBundleOutput_UdpNom(void)
 {
     uint32 ContactId;
@@ -324,6 +329,7 @@ void Test_BPNode_ClaOut_ProcessBundleOutput_UdpNom(void)
     UtAssert_STUB_COUNT(CFE_PSP_IODriver_Command, 1);
 }
 
+/* Exercise BPNode_ClaOut_ProcessBundleOutput with LTP settings. */
 void Test_BPNode_ClaOut_ProcessBundleOutput_LtpNom(void)
 {
     size_t BundleSize = 1;
@@ -344,6 +350,7 @@ void Test_BPNode_ClaOut_ProcessBundleOutput_LtpNom(void)
     UtAssert_STUB_COUNT(CFE_PSP_IODriver_Command, 0);
 }
 
+/* Exercise BPNode_ClaOut_ProcessBundleOutput with EPP settings. */
 void Test_BPNode_ClaOut_ProcessBundleOutput_EppNom(void)
 {
     size_t BundleSize = 1;
@@ -364,6 +371,7 @@ void Test_BPNode_ClaOut_ProcessBundleOutput_EppNom(void)
     UtAssert_STUB_COUNT(CFE_PSP_IODriver_Command, 0);
 }
 
+/* Exercise BPNode_ClaOut_ProcessBundleOutput with TCP settings. */
 void Test_BPNode_ClaOut_ProcessBundleOutput_TcpNom(void)
 {
     size_t BundleSize = 10;
@@ -393,6 +401,7 @@ void Test_BPNode_ClaOut_ProcessBundleOutput_TcpFailure(void)
     UtAssert_STUB_COUNT(BPLib_CLA_EgressComplete, 1);
 }
 
+/* Exercise BPNode_ClaOut_ProcessBundleOutput with the default protocol branch. */
 void Test_BPNode_ClaOut_ProcessBundleOutput_Default(void)
 {
     size_t BundleSize;
@@ -406,6 +415,7 @@ void Test_BPNode_ClaOut_ProcessBundleOutput_Default(void)
     UtAssert_STUB_COUNT(CFE_PSP_IODriver_Command, 0);
 }
 
+/* Exercise BPNode_ClaOut_ProcessBundleOutput with Failed BPLib Egress. */
 void Test_BPNode_ClaOut_ProcessBundleOutput_FailedBPLibEgress(void)
 {
     uint32 ContactId = 0;
@@ -419,6 +429,7 @@ void Test_BPNode_ClaOut_ProcessBundleOutput_FailedBPLibEgress(void)
                             context_BPLib_EM_SendEvent[0].Spec, BPLIB_EM_EXPANDED_EVENT_SIZE);
 }
 
+/* Exercise BPNode_ClaOut_ProcessBundleOutput with CLATimeout. */
 void Test_BPNode_ClaOut_ProcessBundleOutput_CLATimeout(void)
 {
     uint32 ContactId = 0;
@@ -428,6 +439,7 @@ void Test_BPNode_ClaOut_ProcessBundleOutput_CLATimeout(void)
     UtAssert_INT32_EQ(BPNode_ClaOut_ProcessBundleOutput(ContactId, &BundleSize), BPLIB_CLA_TIMEOUT);
 }
 
+/* Exercise BPNode_ClaOut_Setup with UDP settings. */
 void Test_BPNode_ClaOut_Setup_UdpNom(void)
 {
     BPLib_Status_t Status;
@@ -443,6 +455,7 @@ void Test_BPNode_ClaOut_Setup_UdpNom(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaOut_Setup with Port error. */
 void Test_BPNode_ClaOut_Setup_PortErr(void)
 {
     uint32 ContId = 0;
@@ -460,6 +473,7 @@ void Test_BPNode_ClaOut_Setup_PortErr(void)
                             "Couldn't configure port number for CLA Out #%d. Error = %d");
 }
 
+/* Exercise BPNode_ClaOut_Setup with IP error. */
 void Test_BPNode_ClaOut_Setup_IpErr(void)
 {
     uint32 ContId = 0;
@@ -478,6 +492,7 @@ void Test_BPNode_ClaOut_Setup_IpErr(void)
                             "Couldn't configure IP address for CLA Out #%d. Error = %d");
 }
 
+/* Exercise BPNode_ClaOut_Setup with software bus settings. */
 void Test_BPNode_ClaOut_Setup_SbNom(void)
 {
     uint32 ContId = 0;
@@ -488,6 +503,7 @@ void Test_BPNode_ClaOut_Setup_SbNom(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaOut_Setup with LTP settings. */
 void Test_BPNode_ClaOut_Setup_LtpNom(void)
 {
     uint32 ContId = 0;
@@ -498,6 +514,7 @@ void Test_BPNode_ClaOut_Setup_LtpNom(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaOut_Setup with EPP settings. */
 void Test_BPNode_ClaOut_Setup_EppNom(void)
 {
     uint32 ContId = 0;
@@ -508,6 +525,7 @@ void Test_BPNode_ClaOut_Setup_EppNom(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaOut_Setup with TCP settings. */
 void Test_BPNode_ClaOut_Setup_TcpNom(void)
 {
     uint32 ContId = 0;
@@ -518,6 +536,7 @@ void Test_BPNode_ClaOut_Setup_TcpNom(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaOut_Setup with the default protocol branch. */
 void Test_BPNode_ClaOut_Setup_Default(void)
 {
     uint32 ContId = 0;
@@ -528,6 +547,7 @@ void Test_BPNode_ClaOut_Setup_Default(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaOut_Start with UDP settings. */
 void Test_BPNode_ClaOut_Start_UdpNom(void)
 {
     BPLib_Status_t Status;
@@ -541,6 +561,7 @@ void Test_BPNode_ClaOut_Start_UdpNom(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaOut_Start with Psp error. */
 void Test_BPNode_ClaOut_Start_PspErr(void)
 {
     uint32 ContId = 0;
@@ -556,6 +577,7 @@ void Test_BPNode_ClaOut_Start_PspErr(void)
                             "Couldn't set I/O state for CLA Out #%d to running. Error = %d");
 }
 
+/* Exercise BPNode_ClaOut_Start with software bus settings. */
 void Test_BPNode_ClaOut_Start_SbNom(void)
 {
     uint32 ContId = 0;
@@ -566,6 +588,7 @@ void Test_BPNode_ClaOut_Start_SbNom(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaOut_Start with LTP settings. */
 void Test_BPNode_ClaOut_Start_LtpNom(void)
 {
     uint32 ContId = 0;
@@ -576,6 +599,7 @@ void Test_BPNode_ClaOut_Start_LtpNom(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaOut_Start with EPP settings. */
 void Test_BPNode_ClaOut_Start_EppNom(void)
 {
     uint32 ContId = 0;
@@ -586,6 +610,7 @@ void Test_BPNode_ClaOut_Start_EppNom(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaOut_Start with TCP settings. */
 void Test_BPNode_ClaOut_Start_TcpNom(void)
 {
     uint32 ContId = 0;
@@ -596,6 +621,7 @@ void Test_BPNode_ClaOut_Start_TcpNom(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaOut_Start with the default protocol branch. */
 void Test_BPNode_ClaOut_Start_Default(void)
 {
     uint32 ContId = 0;
@@ -606,6 +632,7 @@ void Test_BPNode_ClaOut_Start_Default(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaOut_Stop with UDP settings. */
 void Test_BPNode_ClaOut_Stop_UdpNom(void)
 {
     BPLib_Status_t Status;
@@ -619,6 +646,7 @@ void Test_BPNode_ClaOut_Stop_UdpNom(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaOut_Stop with Psp error. */
 void Test_BPNode_ClaOut_Stop_PspErr(void)
 {
     uint32 ContId = 0;
@@ -634,6 +662,7 @@ void Test_BPNode_ClaOut_Stop_PspErr(void)
                             "Couldn't set I/O state to stop for CLA Out #%d. Error = %d");
 }
 
+/* Exercise BPNode_ClaOut_Stop with software bus settings. */
 void Test_BPNode_ClaOut_Stop_SbNom(void)
 {
     uint32 ContId = 0;
@@ -644,6 +673,7 @@ void Test_BPNode_ClaOut_Stop_SbNom(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaOut_Stop with LTP settings. */
 void Test_BPNode_ClaOut_Stop_LtpNom(void)
 {
     uint32 ContId = 0;
@@ -654,6 +684,7 @@ void Test_BPNode_ClaOut_Stop_LtpNom(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaOut_Stop with EPP settings. */
 void Test_BPNode_ClaOut_Stop_EppNom(void)
 {
     uint32 ContId = 0;
@@ -664,6 +695,7 @@ void Test_BPNode_ClaOut_Stop_EppNom(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaOut_Stop with TCP settings. */
 void Test_BPNode_ClaOut_Stop_TcpNom(void)
 {
     uint32 ContId = 0;
@@ -674,6 +706,7 @@ void Test_BPNode_ClaOut_Stop_TcpNom(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaOut_Stop with the default protocol branch. */
 void Test_BPNode_ClaOut_Stop_Default(void)
 {
     uint32 ContId = 0;
@@ -684,6 +717,7 @@ void Test_BPNode_ClaOut_Stop_Default(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_ClaOut_Teardown with UDP settings. */
 void Test_BPNode_ClaOut_Teardown_UdpNom(void)
 {
     uint32 ContId = 0;

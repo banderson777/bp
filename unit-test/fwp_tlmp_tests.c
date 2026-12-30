@@ -55,6 +55,7 @@ void Test_BPA_TLMP_Init_Nominal(void)
     UtAssert_VOIDCALL(BPA_TLMP_Init());
 }
 
+/* Exercise BPA_TLMP_SendNodeMibConfigPkt with normal inputs. */
 void Test_BPA_TLMP_SendNodeMibConfigPkt_Nominal(void)
 {
     BPLib_NodeMibConfigHkTlm_Payload_t NodeMIBConfigTlmPayload;
@@ -62,6 +63,7 @@ void Test_BPA_TLMP_SendNodeMibConfigPkt_Nominal(void)
     UtAssert_INT32_EQ((int32) BPA_TLMP_SendNodeMibConfigPkt(&NodeMIBConfigTlmPayload), (int32) CFE_SUCCESS);
 }
 
+/* Exercise BPA_TLMP_SendPerSourceMibConfigPkt with normal inputs. */
 void Test_BPA_TLMP_SendPerSourceMibConfigPkt_Nominal(void)
 {
     BPLib_SourceMibConfigHkTlm_Payload_t SrcMIBConfigTlmPayload;
@@ -69,6 +71,7 @@ void Test_BPA_TLMP_SendPerSourceMibConfigPkt_Nominal(void)
     UtAssert_INT32_EQ((int32) BPA_TLMP_SendPerSourceMibConfigPkt(&SrcMIBConfigTlmPayload), (int32) CFE_SUCCESS);    
 }
 
+/* Exercise BPA_TLMP_SendNodeMibCounterPkt with normal inputs. */
 void Test_BPA_TLMP_SendNodeMibCounterPkt_Nominal(void)
 {
     BPLib_NodeMibCountersHkTlm_Payload_t NodeMIBCounterTlmPayload;
@@ -76,6 +79,7 @@ void Test_BPA_TLMP_SendNodeMibCounterPkt_Nominal(void)
     UtAssert_INT32_EQ((int32) BPA_TLMP_SendNodeMibCounterPkt(&NodeMIBCounterTlmPayload), (int32) CFE_SUCCESS);       
 }
 
+/* Exercise BPA_TLMP_SendPerSourceMibCounterPkt with normal inputs. */
 void Test_BPA_TLMP_SendPerSourceMibCounterPkt_Nominal(void)
 {
     BPLib_SourceMibCountersHkTlm_Payload_t SrcMIBCounterTlmPayload;
@@ -83,6 +87,7 @@ void Test_BPA_TLMP_SendPerSourceMibCounterPkt_Nominal(void)
     UtAssert_INT32_EQ((int32) BPA_TLMP_SendPerSourceMibCounterPkt(&SrcMIBCounterTlmPayload), (int32) CFE_SUCCESS);    
 }
 
+/* Exercise BPA_TLMP_SendChannelContactPkt with normal inputs. */
 void Test_BPA_TLMP_SendChannelContactPkt_Nominal(void)
 {
     BPLib_ChannelContactStatHkTlm_Payload_t ChannelContactTlmPayload;
@@ -90,6 +95,7 @@ void Test_BPA_TLMP_SendChannelContactPkt_Nominal(void)
     UtAssert_INT32_EQ((int32) BPA_TLMP_SendChannelContactPkt(&ChannelContactTlmPayload), (int32) CFE_SUCCESS);        
 }
 
+/* Exercise BPA_TLMP_SendStoragePkt with normal inputs. */
 void Test_BPA_TLMP_SendStoragePkt_Nominal(void)
 {
     BPLib_StorageHkTlm_Payload_t StorTlmPayload;
@@ -97,6 +103,7 @@ void Test_BPA_TLMP_SendStoragePkt_Nominal(void)
     UtAssert_INT32_EQ((int32) BPA_TLMP_SendStoragePkt(&StorTlmPayload), (int32) CFE_SUCCESS);            
 }
 
+/* Exercise BPA_TLMP_SendNodeMibReportsPkt with normal inputs. */
 void Test_BPA_TLMP_SendNodeMibReportsPkt_Nominal(void)
 {
     BPLib_NodeMibReportsHkTlm_Payload_t Payload;

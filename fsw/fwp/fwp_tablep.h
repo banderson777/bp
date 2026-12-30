@@ -40,6 +40,7 @@
 
 BPLib_Status_t BPA_TABLEP_TableInit(void);
 
+/* Register and load one configuration table before acquiring its address. */
 CFE_Status_t BPA_TABLEP_SingleTableInit(const char* TableName, const char* TableFileName, size_t Size, CFE_TBL_CallbackFuncPtr_t TblValidationFuncPtr, void** TablePtr, CFE_TBL_Handle_t* TableHandle);
 
 /**
@@ -53,6 +54,7 @@ CFE_Status_t BPA_TABLEP_SingleTableInit(const char* TableName, const char* Table
   */
 BPLib_Status_t BPA_TABLEP_TableUpdate(uint8_t TableType, void** TblPtr);
 
+/* Process pending cFS table updates for the selected handle. */
 BPLib_Status_t BPA_TABLEP_TableManage(const char* TableName, void** TablePtr, CFE_TBL_Handle_t TableHandle);
 
 /**

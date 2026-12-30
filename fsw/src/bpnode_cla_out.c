@@ -87,6 +87,7 @@ CFE_Status_t BPNode_ClaOutCreateTasks(void)
     return Status;
 }
 
+/* Prepare the task resources before entering the service loop. */
 CFE_Status_t BPNode_ClaOut_TaskInit(uint32 ContactId)
 {
     CFE_Status_t Status = CFE_PSP_SUCCESS;
@@ -140,6 +141,7 @@ CFE_Status_t BPNode_ClaOut_TaskInit(uint32 ContactId)
     return Status;
 }
 
+/* Dispatch queued output to the configured contact. */
 static int32 ProcessOutput(uint32 ContId, size_t *MsgSize, bool pipeline);
 
 /* Main loop for CLA Out task(s) */
@@ -219,6 +221,7 @@ int32 BPNode_ClaOut_ProcessBundleOutput(uint32 ContId, size_t *MsgSize)
     return ProcessOutput(ContId, MsgSize, false);
 }
 
+/* Dispatch queued output to the configured contact. */
 static int32 ProcessOutput(uint32 ContId, size_t *MsgSize, bool pipeline)
 {
     (void)pipeline;
@@ -374,6 +377,7 @@ static int32 ProcessOutput(uint32 ContId, size_t *MsgSize, bool pipeline)
 }
 
 
+/* Allocate the output interface for the configured transport. */
 BPLib_Status_t BPNode_ClaOut_Setup(uint32 ContactId)
 {
     BPLib_Status_t           Status;
@@ -454,6 +458,7 @@ BPLib_Status_t BPNode_ClaOut_Setup(uint32 ContactId)
     return Status;
 }
 
+/* Activate the outbound interface for the scheduled contact. */
 BPLib_Status_t BPNode_ClaOut_Start(uint32 ContactId)
 {
     BPLib_Status_t   Status;
@@ -505,6 +510,7 @@ BPLib_Status_t BPNode_ClaOut_Start(uint32 ContactId)
     return Status;
 }
 
+/* Stop the selected outbound interface when contact ends. */
 BPLib_Status_t BPNode_ClaOut_Stop(uint32 ContactId)
 {
     BPLib_Status_t   Status;
@@ -553,6 +559,7 @@ BPLib_Status_t BPNode_ClaOut_Stop(uint32 ContactId)
     return Status;
 }
 
+/* Release output resources after stopping the contact. */
 void BPNode_ClaOut_Teardown(uint32 ContactId)
 {
     /*

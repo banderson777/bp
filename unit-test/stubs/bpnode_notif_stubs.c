@@ -114,6 +114,7 @@ int32 BPNode_NotifWait(BPNode_Notif_t *Notif, uint32 OldCount, int32 TimeoutMs)
     return UT_GenStub_GetReturnValue(BPNode_NotifWait, int32);
 }
 
+/* Wait for the next worker notification using the supplied timeout. */
 int32 BPNode_NotifWaitNext(BPNode_Notif_t *Notif, uint32 *OldCount, int32 TimeoutMs)
 {
     UT_GenStub_SetupReturnBuffer(BPNode_NotifWaitNext, int32);

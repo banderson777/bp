@@ -214,6 +214,7 @@ BPLib_Status_t BPNode_LtpSend(uint32 id, const void *wire, size_t size, int64_t 
     return UT_DEFAULT_IMPL(BPNode_LtpSend);
 }
 
+/* Process queued LTP transmissions before returning control. */
 BPLib_Status_t BPNode_LtpDrain(uint32 id)
 {
     (void)id;

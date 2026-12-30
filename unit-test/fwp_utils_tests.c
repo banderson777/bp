@@ -41,6 +41,7 @@ void Test_BPA_BPLib_Success_Status_Translate(void)
     UtAssert_EQ(uint16, CFE_Status, CFE_SUCCESS);
 }
 
+/* Check translation of BPA BPLib Error Status. */
 void Test_BPA_BPLib_Error_Status_Translate(void)
 {
     CFE_Status_t CFE_Status;
@@ -51,6 +52,7 @@ void Test_BPA_BPLib_Error_Status_Translate(void)
     UtAssert_BOOL_TRUE(CFE_Status & CFE_SEVERITY_ERROR);
 }
 
+/* Check translation of BPA CFE Success Status. */
 void Test_BPA_CFE_Success_Status_Translate(void)
 {
     BPLib_Status_t BPLib_Status;
@@ -62,6 +64,7 @@ void Test_BPA_CFE_Success_Status_Translate(void)
     UtAssert_EQ(BPLib_Status_t, BPLib_Status, BPLIB_SUCCESS);
 }
 
+/* Check translation of BPA CFE Error Status. */
 void Test_BPA_CFE_Error_Status_Translate(void)
 {
     BPLib_Status_t BPLib_Status;
@@ -73,6 +76,7 @@ void Test_BPA_CFE_Error_Status_Translate(void)
     UtAssert_EQ(BPLib_Status_t, BPLib_Status, BPLIB_ERROR);
 }
 
+/* Check translation of BPA CFE TblUpdate Status. */
 void Test_BPA_CFE_TblUpdate_Status_Translate(void)
 {
     BPLib_Status_t BPLib_Status;
@@ -84,6 +88,7 @@ void Test_BPA_CFE_TblUpdate_Status_Translate(void)
     UtAssert_EQ(BPLib_Status_t, BPLib_Status, BPLIB_TBL_UPDATED);
 }
 
+/* Check translation of BPA CFE Info Status. */
 void Test_BPA_CFE_Info_Status_Translate(void)
 {
     BPLib_Status_t BPLib_Status;
@@ -95,6 +100,7 @@ void Test_BPA_CFE_Info_Status_Translate(void)
     UtAssert_EQ(BPLib_Status_t, BPLib_Status, BPLIB_SUCCESS);
 }
 
+/* Check translation of BPA CFE Unknown Status. */
 void Test_BPA_CFE_Unknown_Status_Translate(void)
 {
     BPLib_Status_t BPLib_Status;

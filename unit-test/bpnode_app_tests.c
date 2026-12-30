@@ -238,6 +238,7 @@ void Test_BPNode_WakeupProcess_RecvErr(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_WakeupProcess_TableUpdate with normal inputs. */
 void Test_BPNode_WakeupProcess_TableUpdate_Nominal(void)
 {
     CFE_Status_t Status;
@@ -259,6 +260,7 @@ void Test_BPNode_WakeupProcess_TableUpdate_Nominal(void)
     UtAssert_STUB_COUNT(BPLib_EM_SendEvent, 0);
 }
 
+/* Exercise BPNode_WakeupProcess_TableSuccess with normal inputs. */
 void Test_BPNode_WakeupProcess_TableSuccess_Nominal(void)
 {
     CFE_Status_t Status;
@@ -277,6 +279,7 @@ void Test_BPNode_WakeupProcess_TableSuccess_Nominal(void)
     UtAssert_EQ(CFE_Status_t, Status, CFE_SUCCESS);
 }
 
+/* Check the error path for BPNode WakeupProcess TableUpdate. */
 void Test_BPNode_WakeupProcess_TableUpdate_Error(void)
 {
     CFE_Status_t Status;
@@ -501,6 +504,7 @@ void Test_BPNode_AppInit_InstallDelHandler(void)
 
 }
 
+/* Exercise BPNode_AppInit with Work notification error. */
 void Test_BPNode_AppInit_WorkNotifErr(void)
 {
     UT_SetDeferredRetcode(UT_KEY(BPNode_NotifInit), 1, OS_ERROR);
@@ -510,6 +514,7 @@ void Test_BPNode_AppInit_WorkNotifErr(void)
                                 "Error creating child task start work notification, RC = %d");
 }
 
+/* Exercise BPNode_AppInit with Init notification error. */
 void Test_BPNode_AppInit_InitNotifErr(void)
 {
     UT_SetDeferredRetcode(UT_KEY(BPNode_NotifInit), 1, OS_SUCCESS);
@@ -520,6 +525,7 @@ void Test_BPNode_AppInit_InitNotifErr(void)
                                 "Error creating child task init notification, RC = %d");
 }
 
+/* Exercise BPNode_AppInit with Exit notification error. */
 void Test_BPNode_AppInit_ExitNotifErr(void)
 {
     UT_SetDeferredRetcode(UT_KEY(BPNode_NotifInit), 1, OS_SUCCESS);
@@ -531,6 +537,7 @@ void Test_BPNode_AppInit_ExitNotifErr(void)
                                 "Error creating child task exit notification, RC = %d");
 }
 
+/* Exercise BPNode_AppInit with Stor notification error. */
 void Test_BPNode_AppInit_StorNotifErr(void)
 {
     UT_SetDeferredRetcode(UT_KEY(BPNode_NotifInit), 1, OS_SUCCESS);
@@ -543,6 +550,7 @@ void Test_BPNode_AppInit_StorNotifErr(void)
                                 "Error creating child task storage notification, RC = %d");
 }
 
+/* Exercise BPNode_AppInit with notification Wait error. */
 void Test_BPNode_AppInit_NotifWaitErr(void)
 {
     UT_SetDeferredRetcode(UT_KEY(BPNode_NotifWaitExact), 1, OS_ERROR);

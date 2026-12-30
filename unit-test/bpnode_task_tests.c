@@ -339,6 +339,7 @@ void Test_BPNode_TaskMain_NotifErr(void)
                                 "[%s]: Error pending on notification, RC = %d");      
 }
 
+/* Register this module's tests with the cFS test runner. */
 void UtTest_Setup(void)
 {
     ADD_TEST(Test_BPNode_TaskInit_Nominal);

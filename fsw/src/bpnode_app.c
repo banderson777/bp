@@ -204,6 +204,7 @@ static void BPNode_NotifyDrained(void)
 }
 #endif
 
+/* Initialize node services before releasing the application workers. */
 CFE_Status_t BPNode_AppInit(void)
 {
     CFE_Status_t   Status;

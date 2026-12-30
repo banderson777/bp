@@ -120,6 +120,7 @@ int32 BPNode_NotifWait(BPNode_Notif_t* Notif, uint32 OldCount, int32 TimeoutMs)
     return BPNode_NotifWaitNext(Notif, &OldCount, TimeoutMs);
 }
 
+/* Wait for the next worker notification using the supplied timeout. */
 int32 BPNode_NotifWaitNext(BPNode_Notif_t *Notif, uint32 *Count, int32 TimeoutMs)
 {
     OS_time_t AbsWaitTime;

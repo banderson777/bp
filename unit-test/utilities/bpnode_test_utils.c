@@ -92,6 +92,7 @@ void UT_Handler_CFE_EVS_SendEvent(void *UserObj, UT_EntryKey_t FuncKey, const UT
     }
 }
 
+/* Supply the test response for BPA_BPLib_Status_Translate through the cFS stub. */
 void UT_Handler_BPA_BPLib_Status_Translate(void *UserObj, UT_EntryKey_t FuncKey, const UT_StubContext_t *Context)
 {
     uint16 CallCount;
@@ -111,6 +112,7 @@ void UT_Handler_BPA_BPLib_Status_Translate(void *UserObj, UT_EntryKey_t FuncKey,
     }
 }
 
+/* Supply the test response for BPA_CFE_Status_Translate through the cFS stub. */
 void UT_Handler_BPA_CFE_Status_Translate(void *UserObj, UT_EntryKey_t FuncKey, const UT_StubContext_t *Context)
 {
     uint16 CallCount;
@@ -130,6 +132,7 @@ void UT_Handler_BPA_CFE_Status_Translate(void *UserObj, UT_EntryKey_t FuncKey, c
     }
 }
 
+/* Supply the test response for BPLib_PI_Egress through the cFS stub. */
 void UT_Handler_BPLib_PI_Egress(void *UserObj, UT_EntryKey_t FuncKey, const UT_StubContext_t *Context)
 {
     size_t *AduSize = UT_Hook_GetArgValueByName(Context, "AduSize", size_t *);
@@ -143,6 +146,7 @@ void UT_Handler_BPLib_PI_Egress(void *UserObj, UT_EntryKey_t FuncKey, const UT_S
     }
 }
 
+/* Supply the test response for BPA_ADUP_Out through the cFS stub. */
 void UT_Handler_BPA_ADUP_Out(void *UserObj, UT_EntryKey_t FuncKey, const UT_StubContext_t *Context)
 {
     size_t *AduSize = UT_Hook_GetArgValueByName(Context, "AduSize", size_t *);
@@ -156,6 +160,7 @@ void UT_Handler_BPA_ADUP_Out(void *UserObj, UT_EntryKey_t FuncKey, const UT_Stub
     }
 }
 
+/* Supply the test response for BPA_ADUP_In through the cFS stub. */
 void UT_Handler_BPA_ADUP_In(void *UserObj, UT_EntryKey_t FuncKey, const UT_StubContext_t *Context)
 {
     size_t *AduSize = UT_Hook_GetArgValueByName(Context, "AduSize", size_t *);
@@ -187,6 +192,7 @@ void UT_BPLib_NC_Init_Handler(void *UserObj, UT_EntryKey_t FuncKey,
     BPNode_AppData.ConfigPtrs.StorConfigPtr      = &TestStorTbl;
 }
 
+/* Check the expected event against the messages recorded by the test. */
 void BPNode_Test_Verify_Event(uint16_t EventNum, int32_t EventID, const char* EventText)
 {
     /* Check the string */
@@ -195,6 +201,7 @@ void BPNode_Test_Verify_Event(uint16_t EventNum, int32_t EventID, const char* Ev
                             context_BPLib_EM_SendEvent[EventNum].Spec, BPLIB_EM_EXPANDED_EVENT_SIZE);
 }
 
+/* Exercise FWP_ADUP with Verify Increment. */
 void Test_FWP_ADUP_VerifyIncrement(BPLib_EID_t EID, BPLib_AS_Counter_t Counter, uint32_t Amount, int16_t CallNum)
 {
     UtAssert_STUB_COUNT(BPLib_AS_Increment, CallNum);
@@ -216,6 +223,7 @@ void Test_FWP_ADUP_VerifyIncrement(BPLib_EID_t EID, BPLib_AS_Counter_t Counter, 
     }
 }
 
+/* Exercise FWP_ADUP with Verify Decrement. */
 void Test_FWP_ADUP_VerifyDecrement(BPLib_EID_t EID, BPLib_AS_Counter_t Counter, uint32_t Amount, int16_t CallNum)
 {
     UtAssert_STUB_COUNT(BPLib_AS_Decrement, CallNum);

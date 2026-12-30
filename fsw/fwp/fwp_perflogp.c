@@ -39,6 +39,7 @@ void BPA_PERFLOGP_Entry(uint32_t PerfLogID)
     CFE_ES_PerfLogEntry(PerfLogID);
 }
 
+/* Record the exit of the instrumented activity. */
 void BPA_PERFLOGP_Exit(uint32_t PerfLogID)
 {
     CFE_ES_PerfLogExit(PerfLogID);

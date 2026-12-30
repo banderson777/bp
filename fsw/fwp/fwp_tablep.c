@@ -185,6 +185,7 @@ BPLib_Status_t BPA_TABLEP_TableInit(void)
     return BPA_CFE_Status_Translate(Status);
 }
 
+/* Register and load one configuration table before acquiring its address. */
 CFE_Status_t BPA_TABLEP_SingleTableInit(const char* TableName, const char* TableFileName, size_t Size, CFE_TBL_CallbackFuncPtr_t TblValidationFuncPtr, void** TablePtr, CFE_TBL_Handle_t* TableHandle)
 {
     CFE_Status_t Status;
@@ -319,6 +320,7 @@ BPLib_Status_t BPA_TABLEP_TableUpdate(uint8_t TableType, void** TblPtr)
 #endif
 }
 
+/* Process pending cFS table updates for the selected handle. */
 BPLib_Status_t BPA_TABLEP_TableManage(const char* TableName, void** TablePtr, CFE_TBL_Handle_t TableHandle)
 {
     CFE_Status_t Status;
@@ -336,15 +338,25 @@ BPLib_Status_t BPA_TABLEP_TableManage(const char* TableName, void** TablePtr, CF
     return BPA_CFE_Status_Translate(Status);
 }
 
+/* Check the proposed configuration tables before activating them. */
 CFE_Status_t BPA_TABLEP_PI_ValidateConfigs(void* TblData)                { return BPA_BPLib_Status_Translate(BPLib_PI_ValidateConfigs(TblData)); }
+/* Validate the proposed CLA Contacts table before activation. */
 CFE_Status_t BPA_TABLEP_CLA_ContactsTblValidateFunc(void* TblData)       { return BPA_BPLib_Status_Translate(BPLib_CLA_ContactsTblValidateFunc(TblData)); }
+/* Validate the proposed ARP CRS table before activation. */
 CFE_Status_t BPA_TABLEP_ARP_CRSTblValidateFunc(void* TblData)            { return BPA_BPLib_Status_Translate(BPLib_ARP_CRSTblValidateFunc(TblData)); }
+/* Validate the proposed PDB Custodian Auth table before activation. */
 CFE_Status_t BPA_TABLEP_PDB_CustodianAuthTblValidateFunc(void* TblData)  { return BPA_BPLib_Status_Translate(BPLib_PDB_CustodianAuthTblValidateFunc(TblData)); }
+/* Validate the proposed PDB Custody Auth table before activation. */
 CFE_Status_t BPA_TABLEP_PDB_CustodyAuthTblValidateFunc(void* TblData)    { return BPA_BPLib_Status_Translate(BPLib_PDB_CustodyAuthTblValidateFunc(TblData)); }
+/* Validate the proposed NC MIBConfig PN table before activation. */
 CFE_Status_t BPA_TABLEP_NC_MIBConfigPNTblValidateFunc(void* TblData)     { return BPA_BPLib_Status_Translate(BPLib_NC_MIBConfigPNTblValidateFunc(TblData)); }
+/* Validate the proposed NC MIBConfig PS table before activation. */
 CFE_Status_t BPA_TABLEP_NC_MIBConfigPSTblValidateFunc(void* TblData)     { return BPA_BPLib_Status_Translate(BPLib_NC_MIBConfigPSTblValidateFunc(TblData)); }
+/* Validate the proposed PDB Report To Auth table before activation. */
 CFE_Status_t BPA_TABLEP_PDB_ReportToAuthTblValidateFunc(void* TblData)   { return BPA_BPLib_Status_Translate(BPLib_PDB_ReportToAuthTblValidateFunc(TblData)); }
+/* Validate the proposed PDB Src Auth table before activation. */
 CFE_Status_t BPA_TABLEP_PDB_SrcAuthTblValidateFunc(void* TblData)        { return BPA_BPLib_Status_Translate(BPLib_PDB_SrcAuthTblValidateFunc(TblData)); }
+/* Validate the proposed PDB Src Latency table before activation. */
 CFE_Status_t BPA_TABLEP_PDB_SrcLatencyTblValidateFunc(void* TblData)     { return BPA_BPLib_Status_Translate(BPLib_PDB_SrcLatencyTblValidateFunc(TblData)); }
 /** Adapt the BPLib storage table validator to the cFS table-service callback status convention. */
 CFE_Status_t BPA_TABLEP_STOR_StorageTblValidateFunc(void* TblData)       { return BPA_BPLib_Status_Translate(BPLib_STOR_StorageTblValidateFunc(TblData)); }
