@@ -108,9 +108,13 @@ static struct
 */
 
 int32 udpsock_intf_OpenPort    (udpsock_intf_State_t *State, uint32 Instance);
+/* Apply the managed addresses and socket options before exchanging datagrams. */
 int32 udpsock_intf_Configure   (udpsock_intf_State_t *State, uint32 Instance, const char *ConfigString);
+/* Initialize the UDP interface for the configured contact. */
 void  udpsock_intf_Init        (uint32 PspModuleId);
+/* Read an inbound datagram into the caller's packet buffer. */
 int32 udpsock_intf_ReadPacket  (udpsock_intf_State_t *State, CFE_PSP_IODriver_ReadPacketBuffer_t *Dest);
+/* Send the supplied packet to the configured peer. */
 int32 udpsock_intf_WritePacket (udpsock_intf_State_t *State, CFE_PSP_IODriver_WritePacketBuffer_t *Source);
 
 
